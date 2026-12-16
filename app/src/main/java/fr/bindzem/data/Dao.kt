@@ -66,6 +66,12 @@ interface BzDao {
     @Query("UPDATE items SET favorite = :favorite WHERE id = :id")
     suspend fun setFavorite(id: Long, favorite: Boolean)
 
+    @Query("UPDATE items SET localPath = :path WHERE id = :id")
+    suspend fun setLocalPath(id: Long, path: String?)
+
+    @Query("$SELECT_WITH_FEED WHERE i.status = 'QUEUED' AND i.localPath IS NULL")
+    suspend fun queuedWithoutFile(): List<ItemWithFeed>
+
     @Query("UPDATE items SET positionMs = :pos WHERE id = :id")
     suspend fun setPosition(id: Long, pos: Long)
 

@@ -155,17 +155,11 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                 vm.markRead(item)
                 overlay = Overlay.Article(item.id)
             }
-            item.mediaUrl == null && item.youtubeId != null -> {
-                // La lecture intégrée de YouTube arrive dans la prochaine version.
-                item.link?.let { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
-                vm.message("Lecture YouTube intégrée : prochaine version")
-            }
             else -> {
                 val asVideo = item.listType == FeedType.VIDEO
                 val playList = list.filter { it.listType == item.listType }
                 val index = playList.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
-                vm.player.playList(playList, index, asVideo)
-                if (asVideo) overlay = Overlay.Video
+                if (vm.player.playList(playList, index, asVideo)) overlay = Overlay.Video
             }
         }
     }

@@ -18,6 +18,7 @@ import java.net.URL
 import java.util.concurrent.atomic.AtomicInteger
 
 class Repository(context: Context) {
+    private val appContext = context.applicationContext
     val dao = BzDatabase.get(context).dao()
 
     // ---------- Réseau ----------
@@ -72,6 +73,15 @@ class Repository(context: Context) {
         return null
     }
 
+    /**
+     * Flux des vidéos « longues » d'une chaîne (playlist UULF…) : sans les Shorts ni les directs.
+     * Renvoie null si l'adresse n'est pas celle d'une chaîne YouTube.
+     */
+    private fun youtubeLongFormUrl(url: String): String? =
+        Regex("channel_id=UC([\\w-]{22})").find(url)?.let {
+            "https://www.youtube.com/feeds/videos.xml?playlist_id=UULF" + it.groupValues[1]
+        }
+
     private fun youtubeFeed(channelId: String) = "https://www.youtube.com/feeds/videos.xml?channel_id=$channelId"
 
     private fun normalize(input: String): String {
@@ -104,7 +114,18 @@ class Repository(context: Context) {
                 finalUrl = r.first
                 bytes = r.second
             }
-            val parsed = FeedParser.parse(ByteArrayInputStream(bytes))
+            var parsed = FeedParser.parse(ByteArrayInputStream(bytes))
+            // Chaîne YouTube : on suit la liste sans Shorts, en gardant le nom de la chaîne.
+            youtubeLongFormUrl(url)?.let { longUrl ->
+                try {
+                    val long = FeedParser.parse(ByteArrayInputStream(fetch(longUrl).second))
+                    dao.feedByUrl(longUrl)?.let { return@withContext AddResult.Exists(it) }
+                    parsed = parsed.copy(items = long.items)
+                    url = longUrl
+                } catch (_: Exception) {
+                    // Pas de liste sans Shorts pour cette chaîne : on garde le flux complet.
+                }
+            }
             val type = forcedType ?: detectType(parsed)
             val feed = Feed(
                 url = url,
@@ -157,12 +178,22 @@ class Repository(context: Context) {
                 async {
                     sem.withPermit {
                         try {
-                            val (_, bytes) = fetch(feed.url)
+                            // Anciennes chaînes YouTube : passage à la liste sans Shorts.
+                            var feedUrl = feed.url
+                            youtubeLongFormUrl(feedUrl)?.let { longUrl ->
+                                if (dao.feedByUrl(longUrl) == null) try {
+                                    fetch(longUrl)
+                                    feedUrl = longUrl
+                                } catch (_: Exception) {
+                                }
+                            }
+                            val (_, bytes) = fetch(feedUrl)
                             val parsed = FeedParser.parse(ByteArrayInputStream(bytes))
                             val ids = dao.insertItems(parsed.items.map { it.toItem(feed.id) })
                             val newType = if (feed.typeLocked) feed.type else detectType(parsed)
                             dao.updateFeed(
                                 feed.copy(
+                                    url = feedUrl,
                                     title = feed.title.ifBlank { parsed.title },
                                     imageUrl = feed.imageUrl ?: parsed.imageUrl,
                                     type = newType,
@@ -186,14 +217,44 @@ class Repository(context: Context) {
 
     // ---------- Éléments ----------
 
-    suspend fun dismiss(id: Long) = dao.setStatus(id, ItemStatus.DONE)
-    suspend fun queue(id: Long) = dao.setStatus(id, ItemStatus.QUEUED, System.currentTimeMillis())
-    suspend fun restore(id: Long, status: String, queuedAt: Long = 0) = dao.setStatus(id, status, queuedAt)
-    /** Élément lu jusqu'au bout : il quitte sa liste de lecture. */
+    /** Retire un élément de sa liste : téléchargement annulé, fichier effacé sauf favori. */
+    suspend fun dismiss(id: Long) {
+        dao.setStatus(id, ItemStatus.DONE)
+        dropFile(id)
+    }
+
+    /** Envoie un élément dans sa liste de lecture et lance son téléchargement (Audio, Vidéo). */
+    suspend fun queue(id: Long) {
+        dao.setStatus(id, ItemStatus.QUEUED, System.currentTimeMillis())
+        dao.itemWithFeed(id)?.let { Downloads.enqueue(appContext, it) }
+    }
+
+    suspend fun restore(id: Long, status: String, queuedAt: Long = 0) {
+        dao.setStatus(id, status, queuedAt)
+        if (status == ItemStatus.QUEUED) dao.itemWithFeed(id)?.let { Downloads.enqueue(appContext, it) }
+    }
+
+    /** Élément lu jusqu'au bout : il quitte sa liste de lecture et son fichier est effacé, sauf favori. */
     suspend fun finishItem(id: Long) {
         dao.setStatus(id, ItemStatus.DONE)
         dao.setPosition(id, 0)
         dao.setRead(id, true)
+        dropFile(id)
+    }
+
+    private suspend fun dropFile(id: Long) {
+        Downloads.cancel(appContext, id)
+        val item = dao.itemWithFeed(id)
+        if (item?.favorite == true && item.localPath != null) return
+        withContext(Dispatchers.IO) {
+            Downloads.dir(appContext).listFiles { f -> f.name.startsWith("$id.") }?.forEach { it.delete() }
+        }
+        if (item?.localPath != null) dao.setLocalPath(id, null)
+    }
+
+    /** Au démarrage : relance les téléchargements des éléments en liste qui n'ont pas encore leur fichier. */
+    suspend fun scheduleMissingDownloads() {
+        dao.queuedWithoutFile().forEach { Downloads.enqueue(appContext, it) }
     }
 
     suspend fun markRead(id: Long) = dao.setRead(id, true)

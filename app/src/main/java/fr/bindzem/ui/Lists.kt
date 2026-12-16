@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.PlaylistAdd
@@ -163,6 +164,7 @@ fun ItemRow(item: ItemWithFeed, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (item.favorite) Icon(Icons.Outlined.Star, "Favori", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                if (item.localPath != null) Icon(Icons.Outlined.DownloadDone, "Téléchargé", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
             }
             Text(
                 item.title,

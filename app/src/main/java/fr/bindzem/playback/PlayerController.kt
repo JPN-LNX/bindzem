@@ -2,6 +2,7 @@ package fr.bindzem.playback
 
 import android.content.ComponentName
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.File
 
 /** État de lecture affiché par le mini-lecteur et l'écran de lecture. */
 data class PlaybackState(
@@ -126,18 +128,25 @@ class PlayerController(private val context: Context, private val repo: Repositor
         )
     }
 
-    /** Lit une liste d'éléments à partir de [start] ; les suivants s'enchaînent. */
-    fun playList(items: List<ItemWithFeed>, start: Int, asVideo: Boolean) {
-        val playable = items.drop(start).filter { (it.localPath ?: it.mediaUrl) != null }
-        if (playable.isEmpty()) return
+    /**
+     * Lit une liste d'éléments à partir de [start] ; les suivants s'enchaînent.
+     * Renvoie true si la lecture est en vidéo (en données mobiles, une vidéo YouTube passe en audio seul).
+     */
+    fun playList(items: List<ItemWithFeed>, start: Int, asVideo: Boolean): Boolean {
+        val playable = items.drop(start).filter { it.localPath != null || it.mediaUrl != null || it.youtubeId != null }
+        if (playable.isEmpty()) return false
+        val metered = (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
+        val first = playable.first()
+        val video = asVideo && !(first.youtubeId != null && (metered || first.localPath != null))
         connect {
             val c = controller ?: return@connect
             savePosition()
-            val mediaItems = playable.map { it.toMediaItem(asVideo) }
-            c.setMediaItems(mediaItems, 0, playable.first().positionMs)
+            val mediaItems = playable.map { it.toMediaItem(asVideo && !(metered && it.youtubeId != null)) }
+            c.setMediaItems(mediaItems, 0, first.positionMs)
             c.prepare()
             c.play()
         }
+        return video
     }
 
     fun togglePlay() {
@@ -159,11 +168,21 @@ class PlayerController(private val context: Context, private val repo: Repositor
     fun attach() = connect { refresh() }
 
     private fun ItemWithFeed.toMediaItem(asVideo: Boolean): MediaItem {
-        val extras = android.os.Bundle().apply { putBoolean("video", asVideo) }
+        // Un fichier téléchargé d'une vidéo YouTube ne contient que le son.
+        val video = asVideo && !(localPath != null && youtubeId != null)
+        val extras = android.os.Bundle().apply {
+            putBoolean("video", video)
+            youtubeId?.let { putString("yt", it) }
+        }
+        val uri = when {
+            localPath != null -> Uri.fromFile(File(localPath))
+            mediaUrl != null -> Uri.parse(mediaUrl)
+            else -> Uri.parse("yt://$youtubeId?mode=" + if (video) "video" else "audio")
+        }
         val art = imageUrl ?: feedImage
         return MediaItem.Builder()
             .setMediaId(id.toString())
-            .setUri(Uri.parse(localPath ?: mediaUrl))
+            .setUri(uri)
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(title)

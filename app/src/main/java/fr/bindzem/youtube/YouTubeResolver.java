@@ -1,0 +1,156 @@
+package fr.bindzem.youtube;
+
+import org.schabi.newpipe.extractor.MediaFormat;
+import org.schabi.newpipe.extractor.NewPipe;
+import org.schabi.newpipe.extractor.ServiceList;
+import org.schabi.newpipe.extractor.downloader.Downloader;
+import org.schabi.newpipe.extractor.downloader.Request;
+import org.schabi.newpipe.extractor.downloader.Response;
+import org.schabi.newpipe.extractor.localization.ContentCountry;
+import org.schabi.newpipe.extractor.localization.Localization;
+import org.schabi.newpipe.extractor.stream.AudioStream;
+import org.schabi.newpipe.extractor.stream.AudioTrackType;
+import org.schabi.newpipe.extractor.stream.DeliveryMethod;
+import org.schabi.newpipe.extractor.stream.StreamInfo;
+import org.schabi.newpipe.extractor.stream.VideoStream;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Trouve les adresses des flux audio et vidéo d'une vidéo YouTube, avec NewPipeExtractor.
+ * Écrit en Java : l'extracteur est compilé avec une version de Kotlin plus récente.
+ */
+public final class YouTubeResolver {
+
+    public static final String USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0";
+
+    /** Adresses trouvées pour une vidéo. videoUrl est null s'il n'y a pas de flux vidéo utilisable. */
+    public static final class Streams {
+        public final String audioUrl;
+        public final String audioSuffix;
+        public final String videoUrl;
+        final long time;
+
+        Streams(String audioUrl, String audioSuffix, String videoUrl) {
+            this.audioUrl = audioUrl;
+            this.audioSuffix = audioSuffix;
+            this.videoUrl = videoUrl;
+            this.time = System.currentTimeMillis();
+        }
+    }
+
+    private static final long CACHE_MS = 3L * 3600 * 1000;
+    private static final Map<String, Streams> CACHE = new ConcurrentHashMap<>();
+    private static volatile boolean initialized = false;
+
+    private YouTubeResolver() { }
+
+    private static synchronized void init() {
+        if (initialized) return;
+        NewPipe.init(new HttpDownloader(), new Localization("fr", "FR"), new ContentCountry("FR"));
+        initialized = true;
+    }
+
+    /** Appel réseau bloquant : jamais sur le fil principal. */
+    public static Streams resolve(String videoId) throws Exception {
+        Streams cached = CACHE.get(videoId);
+        if (cached != null && System.currentTimeMillis() - cached.time < CACHE_MS) return cached;
+        init();
+        StreamInfo info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=" + videoId);
+
+        AudioStream bestAudio = null;
+        int bestAudioScore = Integer.MIN_VALUE;
+        for (AudioStream a : info.getAudioStreams()) {
+            if (a.getDeliveryMethod() != DeliveryMethod.PROGRESSIVE_HTTP || !a.isUrl()) continue;
+            int score = a.getAverageBitrate();
+            // Piste d'origine plutôt qu'un doublage ; M4A plutôt que WebM (plus compatible).
+            AudioTrackType type = a.getAudioTrackType();
+            if (type == null || type == AudioTrackType.ORIGINAL) score += 100_000;
+            if (a.getFormat() == MediaFormat.M4A) score += 1_000;
+            if (score > bestAudioScore) {
+                bestAudioScore = score;
+                bestAudio = a;
+            }
+        }
+        if (bestAudio == null) throw new IOException("Aucun flux audio pour cette vidéo");
+
+        List<VideoStream> videos = new ArrayList<>(info.getVideoOnlyStreams());
+        VideoStream bestVideo = null;
+        int bestVideoScore = Integer.MIN_VALUE;
+        for (VideoStream v : videos) {
+            if (v.getDeliveryMethod() != DeliveryMethod.PROGRESSIVE_HTTP || !v.isUrl()) continue;
+            int h = v.getHeight();
+            if (h <= 0 || h > 720) continue;
+            int score = h * 10 + (v.getFormat() == MediaFormat.MPEG_4 ? 1 : 0);
+            if (score > bestVideoScore) {
+                bestVideoScore = score;
+                bestVideo = v;
+            }
+        }
+
+        String suffix = bestAudio.getFormat() != null ? bestAudio.getFormat().getSuffix() : "m4a";
+        Streams s = new Streams(bestAudio.getContent(), suffix, bestVideo != null ? bestVideo.getContent() : null);
+        CACHE.put(videoId, s);
+        return s;
+    }
+
+    /** Connexion HTTP utilisée par NewPipeExtractor. */
+    static final class HttpDownloader extends Downloader {
+        @Override
+        public Response execute(Request request) throws IOException {
+            HttpURLConnection c = (HttpURLConnection) new URL(request.url()).openConnection();
+            c.setConnectTimeout(20_000);
+            c.setReadTimeout(30_000);
+            c.setRequestMethod(request.httpMethod());
+            c.setRequestProperty("User-Agent", USER_AGENT);
+            for (Map.Entry<String, List<String>> h : request.headers().entrySet()) {
+                c.setRequestProperty(h.getKey(), String.join(", ", h.getValue()));
+            }
+            if (request.url().contains("youtube.com")) {
+                String cookie = c.getRequestProperty("Cookie");
+                c.setRequestProperty("Cookie", (cookie == null ? "" : cookie + "; ") + "SOCS=CAI");
+            }
+            byte[] data = request.dataToSend();
+            if (data != null) {
+                c.setDoOutput(true);
+                try (OutputStream os = c.getOutputStream()) {
+                    os.write(data);
+                }
+            }
+            int code = c.getResponseCode();
+            if (code == 429) {
+                c.disconnect();
+                throw new IOException("YouTube limite les requêtes (429), réessaie plus tard");
+            }
+            String body = "";
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (in != null && !"HEAD".equals(request.httpMethod())) {
+                try (InputStream is = in) {
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = is.read(buf)) > 0) out.write(buf, 0, n);
+                    body = out.toString("UTF-8");
+                }
+            }
+            Map<String, List<String>> headers = new java.util.HashMap<>();
+            for (Map.Entry<String, List<String>> h : c.getHeaderFields().entrySet()) {
+                if (h.getKey() != null) headers.put(h.getKey(), h.getValue());
+            }
+            String latest = c.getURL().toString();
+            String message = c.getResponseMessage();
+            c.disconnect();
+            return new Response(code, message, headers, body, latest);
+        }
+    }
+}

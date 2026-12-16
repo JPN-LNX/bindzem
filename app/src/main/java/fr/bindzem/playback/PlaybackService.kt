@@ -1,19 +1,53 @@
 package fr.bindzem.playback
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import fr.bindzem.youtube.SponsorBlock
+import fr.bindzem.youtube.YouTubeResolver
+import java.io.IOException
+import java.util.concurrent.Executors
 
-/** Service de lecture : garde le son actif en arrière-plan et sur l'écran verrouillé. */
+/**
+ * Service de lecture : garde le son actif en arrière-plan et sur l'écran verrouillé.
+ * Les vidéos YouTube arrivent sous la forme yt://<id>?mode=audio|video et sont résolues au moment de la lecture.
+ */
+@OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val background = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {
         super.onCreate()
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(YouTubeResolver.USER_AGENT)
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(20_000)
+            .setReadTimeoutMs(30_000)
+        val resolving = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http)) { spec -> resolve(spec) }
+
         val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(YouTubeAwareFactory(resolving))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -27,6 +61,76 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         session = MediaSession.Builder(this, player).build()
+        handler.post(sponsorTick)
+    }
+
+    /** ytaudio://<id> et ytvideo://<id> deviennent les vraies adresses YouTube (appel réseau, hors fil principal). */
+    private fun resolve(spec: DataSpec): DataSpec {
+        val uri = spec.uri
+        val id = uri.host ?: return spec
+        return when (uri.scheme) {
+            "ytaudio" -> spec.withUri(Uri.parse(YouTubeResolver.resolve(id).audioUrl))
+            "ytvideo" -> {
+                val url = YouTubeResolver.resolve(id).videoUrl ?: throw IOException("Pas de flux vidéo utilisable")
+                spec.withUri(Uri.parse(url))
+            }
+            else -> spec
+        }
+    }
+
+    /** Fabrique de sources : vidéo YouTube = image + son assemblés ; le reste, comme d'habitude. */
+    private class YouTubeAwareFactory(dataSource: ResolvingDataSource.Factory) : MediaSource.Factory {
+        private val default = DefaultMediaSourceFactory(dataSource)
+        private val progressive = ProgressiveMediaSource.Factory(dataSource)
+
+        override fun setDrmSessionManagerProvider(provider: DrmSessionManagerProvider): MediaSource.Factory {
+            default.setDrmSessionManagerProvider(provider)
+            progressive.setDrmSessionManagerProvider(provider)
+            return this
+        }
+
+        override fun setLoadErrorHandlingPolicy(policy: LoadErrorHandlingPolicy): MediaSource.Factory {
+            default.setLoadErrorHandlingPolicy(policy)
+            progressive.setLoadErrorHandlingPolicy(policy)
+            return this
+        }
+
+        override fun getSupportedTypes(): IntArray = default.supportedTypes
+
+        override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+            val uri = mediaItem.localConfiguration?.uri ?: return default.createMediaSource(mediaItem)
+            if (uri.scheme != "yt") return default.createMediaSource(mediaItem)
+            val id = uri.host ?: return default.createMediaSource(mediaItem)
+            // On garde l'identifiant et les infos de l'élément : le lecteur s'en sert pour savoir ce qui joue.
+            val audio = progressive.createMediaSource(mediaItem.buildUpon().setUri("ytaudio://$id").build())
+            return if (uri.getQueryParameter("mode") == "video") {
+                val video = progressive.createMediaSource(mediaItem.buildUpon().setUri("ytvideo://$id").build())
+                MergingMediaSource(video, audio)
+            } else {
+                audio
+            }
+        }
+    }
+
+    /** Toutes les secondes : si la lecture est dans un passage sponsorisé, on saute à sa fin. */
+    private val sponsorTick = object : Runnable {
+        override fun run() {
+            try {
+                val p = session?.player
+                val yt = p?.currentMediaItem?.mediaMetadata?.extras?.getString("yt")
+                if (p != null && yt != null) {
+                    val segments = SponsorBlock.cached(yt)
+                    if (segments == null) {
+                        background.execute { SponsorBlock.fetch(yt) }
+                    } else if (p.isPlaying) {
+                        val pos = p.currentPosition
+                        segments.firstOrNull { pos >= it.startMs && pos < it.endMs - 1_000 }?.let { p.seekTo(it.endMs) }
+                    }
+                }
+            } finally {
+                handler.postDelayed(this, 1_000)
+            }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -37,6 +141,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(sponsorTick)
+        background.shutdown()
         session?.run {
             player.release()
             release()
