@@ -72,7 +72,8 @@ fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> 
                     SwipeRow(
                         onRight = { vm.remove(item) },
                         onLeft = { vm.queue(item) },
-                    ) { ItemRow(item, onClick = { onOpen(item, listOf(item)) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true) }
+                    ) { // Accueil : pas d'ouverture au toucher, on trie seulement en glissant.
+                        ItemRow(item, onClick = null, onStar = { vm.toggleFavorite(item) }, fullTitles = true) }
                     HorizontalDivider()
                 }
             }
@@ -146,9 +147,9 @@ fun SwipeRow(onRight: (() -> Unit)?, onLeft: (() -> Unit)?, content: @Composable
 
 @Composable
 /** [fullTitles] : titres affichés en entier, sans coupure (Accueil). */
-fun ItemRow(item: ItemWithFeed, onClick: () -> Unit, onStar: () -> Unit, fullTitles: Boolean = false) {
+fun ItemRow(item: ItemWithFeed, onClick: (() -> Unit)?, onStar: () -> Unit, fullTitles: Boolean = false) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(

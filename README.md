@@ -9,7 +9,7 @@ Chaque envoi de code sur `main` lance une compilation (onglet **Actions**). L'AP
 ## Ce que fait la version 0.1
 
 - Barre du bas à 5 icônes : Accueil, News, Audio, Vidéo, Feeds (libellé sur l'onglet actif seulement).
-- **Accueil** : toutes les nouveautés, tous flux confondus. Balayer à droite = retirer ; balayer à gauche = envoyer dans la liste de lecture de son type (avec « Annuler »).
+- **Accueil** : toutes les nouveautés, tous flux confondus. Balayer à droite = retirer ; balayer à gauche = envoyer dans la liste de lecture de son type (avec « Annuler »). Pas d'ouverture au toucher : on lit depuis les listes News, Audio et Vidéo.
 - **News / Audio / Vidéo** : la liste de lecture de chaque type. Balayer à droite = retirer.
 - **Feeds** : abonnements en grille de 3 colonnes, ordre alphabétique, filtres Tous / News / Audio / Vidéo. Appui sur une vignette : tous les épisodes de l'abonnement (glisser à gauche = liste de lecture). Appui long ou roue dentée : changer le type, activer l'audio seul (chaînes vidéo), se désabonner.
 - Ajout d'un flux par son adresse, celle d'un site (détection du flux) ou d'une chaîne YouTube ; ou en partageant un lien vers BindZem.
