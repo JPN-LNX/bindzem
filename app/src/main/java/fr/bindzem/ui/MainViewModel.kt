@@ -84,6 +84,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleFavorite(item: ItemWithFeed) = viewModelScope.launch { repo.setFavorite(item.id, !item.favorite) }
 
     suspend fun item(id: Long): ItemWithFeed? = repo.dao.itemWithFeed(id)
+    fun feedItems(feedId: Long) = repo.dao.feedItems(feedId)
     suspend fun fullArticle(item: ItemWithFeed): String? = repo.fullArticle(item)
 
     fun addFeed(url: String, onResult: (String?) -> Unit) {

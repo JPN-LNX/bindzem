@@ -58,7 +58,7 @@ import fr.bindzem.data.FeedType
 /** Onglet Feeds : tous les abonnements, en grille de 3 colonnes par ordre alphabétique. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
+fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit, onOpenFeed: (Long) -> Unit) {
     val feeds by vm.feeds.collectAsState()
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
@@ -101,7 +101,7 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(shown, key = { it.id }) { feed ->
-                        FeedTile(feed, Modifier.combinedClickable(onClick = { options = feed }, onLongClick = { options = feed }))
+                        FeedTile(feed, Modifier.combinedClickable(onClick = { onOpenFeed(feed.id) }, onLongClick = { options = feed }))
                     }
                 }
             }

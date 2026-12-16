@@ -118,6 +118,7 @@ class MainActivity : ComponentActivity() {
 fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var overlay by remember { mutableStateOf<Overlay?>(null) }
+    var openFeed by rememberSaveable { mutableStateOf<Long?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val playback by vm.player.state.collectAsState()
@@ -154,8 +155,12 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         }
     }
 
-    BackHandler(enabled = overlay != null || tab != Tab.HOME) {
-        if (overlay != null) overlay = null else tab = Tab.HOME
+    BackHandler(enabled = overlay != null || openFeed != null || tab != Tab.HOME) {
+        when {
+            overlay != null -> overlay = null
+            openFeed != null -> openFeed = null
+            else -> tab = Tab.HOME
+        }
     }
 
     val openItem: (fr.bindzem.data.ItemWithFeed, List<fr.bindzem.data.ItemWithFeed>) -> Unit = { item, list ->
@@ -191,6 +196,11 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
             return
         }
         null -> Unit
+    }
+
+    openFeed?.let { id ->
+        FeedEpisodesScreen(vm, id, onBack = { openFeed = null }, onOpen = openItem)
+        return
     }
 
     Scaffold(
@@ -266,7 +276,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                 Tab.NEWS -> QueueScreen(vm, FeedType.NEWS, openItem)
                 Tab.AUDIO -> QueueScreen(vm, FeedType.AUDIO, openItem)
                 Tab.VIDEO -> QueueScreen(vm, FeedType.VIDEO, openItem)
-                Tab.FEEDS -> FeedsScreen(vm, sharedUrl, onSharedConsumed)
+                Tab.FEEDS -> FeedsScreen(vm, sharedUrl, onSharedConsumed, onOpenFeed = { openFeed = it })
             }
             vm.importProgress?.let {
                 Surface(

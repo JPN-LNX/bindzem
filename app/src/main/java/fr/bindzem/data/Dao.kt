@@ -51,6 +51,9 @@ interface BzDao {
     @Query("$SELECT_WITH_FEED WHERE i.status = 'QUEUED' ORDER BY i.queuedAt ASC")
     fun queuedItems(): Flow<List<ItemWithFeed>>
 
+    @Query("$SELECT_WITH_FEED WHERE i.feedId = :feedId ORDER BY i.pubDate DESC")
+    fun feedItems(feedId: Long): Flow<List<ItemWithFeed>>
+
     @Query("$SELECT_WITH_FEED WHERE i.id = :id")
     suspend fun itemWithFeed(id: Long): ItemWithFeed?
 

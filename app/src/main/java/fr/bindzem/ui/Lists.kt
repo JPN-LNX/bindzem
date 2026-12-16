@@ -103,11 +103,13 @@ fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<Ite
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SwipeRow(onRight: () -> Unit, onLeft: (() -> Unit)?, content: @Composable () -> Unit) {
+fun SwipeRow(onRight: (() -> Unit)?, onLeft: (() -> Unit)?, content: @Composable () -> Unit) {
     val state = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
         when (value) {
             SwipeToDismissBoxValue.StartToEnd -> {
-                onRight(); true
+                if (onRight != null) {
+                    onRight(); true
+                } else false
             }
             SwipeToDismissBoxValue.EndToStart -> {
                 if (onLeft != null) {
@@ -119,7 +121,7 @@ fun SwipeRow(onRight: () -> Unit, onLeft: (() -> Unit)?, content: @Composable ()
     })
     SwipeToDismissBox(
         state = state,
-        enableDismissFromStartToEnd = true,
+        enableDismissFromStartToEnd = onRight != null,
         enableDismissFromEndToStart = onLeft != null,
         backgroundContent = {
             val toRight = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
