@@ -160,7 +160,8 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
 
     val openItem: (fr.bindzem.data.ItemWithFeed, List<fr.bindzem.data.ItemWithFeed>) -> Unit = { item, list ->
         when {
-            item.feedType == FeedType.NEWS || (item.mediaUrl == null && item.youtubeId == null) -> {
+            item.feedType == FeedType.NEWS || (item.youtubeId == null &&
+                (item.mediaUrl == null || item.mediaType?.let { it.startsWith("audio") || it.startsWith("video") } == false)) -> {
                 vm.markRead(item)
                 overlay = Overlay.Article(item.id)
             }

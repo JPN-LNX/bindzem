@@ -84,6 +84,11 @@ dependencies {
     implementation("com.google.guava:guava:33.3.1-android")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    // Article complet extrait de la page web quand le flux ne donne qu'un résumé.
+    implementation("net.dankito.readability4j:readability4j:1.0.8") {
+        exclude(group = "org.jsoup")
+    }
+    implementation("org.jsoup:jsoup:1.18.3")
 
     // YouTube : même version de NewPipeExtractor que l'appli NewPipe (commit, JitPack).
     implementation("com.github.TeamNewPipe:NewPipeExtractor:87dea8c68c654025d6eeb8dea80f1c211c2f5d32")

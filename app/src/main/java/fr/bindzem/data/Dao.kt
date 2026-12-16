@@ -60,6 +60,9 @@ interface BzDao {
     @Query("UPDATE items SET status = :status, queuedAt = :queuedAt WHERE id = :id")
     suspend fun setStatus(id: Long, status: String, queuedAt: Long = 0)
 
+    @Query("UPDATE items SET content = :content WHERE id = :id")
+    suspend fun setContent(id: Long, content: String)
+
     @Query("UPDATE items SET read = :read WHERE id = :id")
     suspend fun setRead(id: Long, read: Boolean)
 

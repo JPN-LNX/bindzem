@@ -9,6 +9,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import net.dankito.readability4j.extended.Readability4JExtended
 import org.json.JSONArray
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
@@ -151,7 +152,7 @@ class Repository(context: Context) {
 
     private fun detectType(parsed: ParsedFeed): String {
         if (parsed.isYoutube) return FeedType.VIDEO
-        val types = parsed.items.mapNotNull { it.mediaType?.lowercase() }
+        val types = parsed.items.mapNotNull { it.mediaType?.lowercase() }.filter { it.startsWith("audio") || it.startsWith("video") }
         if (types.isEmpty()) return FeedType.NEWS
         val video = types.count { it.startsWith("video") }
         return if (video * 2 > types.size) FeedType.VIDEO else FeedType.AUDIO
@@ -257,6 +258,29 @@ class Repository(context: Context) {
     }
 
     suspend fun markRead(id: Long) = dao.setRead(id, true)
+
+    /**
+     * Article complet : beaucoup de flux ne donnent qu'un résumé. On charge alors la page de l'article
+     * et on en extrait le texte principal (Readability), gardé ensuite dans la base.
+     * Renvoie le contenu à afficher, ou null si la page n'a pas pu être lue.
+     */
+    suspend fun fullArticle(item: ItemWithFeed): String? = withContext(Dispatchers.IO) {
+        val current = item.content.orEmpty()
+        val link = item.link ?: return@withContext null
+        if (plainLength(current) >= 1500) return@withContext null
+        try {
+            val (finalUrl, bytes) = fetch(link)
+            val article = Readability4JExtended(finalUrl, String(bytes, Charsets.UTF_8)).parse()
+            val html = article.content ?: return@withContext null
+            if (plainLength(html) <= plainLength(current)) return@withContext null
+            dao.setContent(item.id, html)
+            html
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun plainLength(html: String) = html.replace(Regex("<[^>]*>"), "").replace(Regex("\\s+"), " ").trim().length
 
     // ---------- Import des abonnements ----------
 

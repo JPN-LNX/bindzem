@@ -147,16 +147,19 @@ object FeedParser {
         var mediaType = m["mediaType"]
         val mediaUrl = m["mediaUrl"]
         if (mediaUrl != null && mediaType.isNullOrBlank()) mediaType = guessType(mediaUrl)
+        // Une pièce jointe image (fréquente dans les flux d'actu) n'est pas un média à lire.
+        val isMedia = mediaType != null && (mediaType.startsWith("audio") || mediaType.startsWith("video"))
+        val enclosureImage = mediaUrl.takeIf { !isMedia && mediaType?.startsWith("image") == true }
         return ParsedItem(
             guid = guid,
             title = title,
             link = m["link"] ?: youtubeId?.let { "https://www.youtube.com/watch?v=$it" },
             content = m["content"],
             pubDate = parseDate(m["date"]),
-            mediaUrl = mediaUrl,
-            mediaType = mediaType,
+            mediaUrl = mediaUrl.takeIf { isMedia },
+            mediaType = mediaType.takeIf { isMedia },
             youtubeId = youtubeId,
-            imageUrl = m["image"] ?: youtubeId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" },
+            imageUrl = m["image"] ?: enclosureImage ?: youtubeId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" },
             durationSec = parseDuration(m["duration"]),
         )
     }

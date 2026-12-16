@@ -47,6 +47,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,15 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
     var reload by remember { mutableStateOf(0) }
     val item by produceState<ItemWithFeed?>(null, itemId, reload) { value = vm.item(itemId) }
     val dark = isSystemInDarkTheme()
+    // Si le flux ne donne qu'un résumé, on va chercher l'article complet sur le site.
+    var loadingFull by remember(itemId) { mutableStateOf(false) }
+    var fullContent by remember(itemId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(item?.id) {
+        val current = item ?: return@LaunchedEffect
+        loadingFull = true
+        fullContent = vm.fullArticle(current)
+        loadingFull = false
+    }
 
     Scaffold(
         topBar = {
@@ -112,9 +122,11 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
         },
     ) { padding ->
         val it = item ?: return@Scaffold
-        val html = articleHtml(it, dark)
+        val html = articleHtml(it.copy(content = fullContent ?: it.content), dark)
+        Column(Modifier.padding(padding).fillMaxSize()) {
+        if (loadingFull) LinearProgressIndicator(Modifier.fillMaxWidth())
         AndroidView(
-            modifier = Modifier.padding(padding).fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 WebView(ctx).apply {
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -130,6 +142,7 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
             },
             update = { web -> web.loadDataWithBaseURL(it.link, html, "text/html", "utf-8", null) },
         )
+        }
     }
 }
 

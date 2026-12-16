@@ -71,7 +71,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> 
                     SwipeRow(
                         onRight = { vm.remove(item) },
                         onLeft = { vm.queue(item) },
-                    ) { ItemRow(item, onClick = { onOpen(item, listOf(item)) }, onStar = { vm.toggleFavorite(item) }) }
+                    ) { ItemRow(item, onClick = { onOpen(item, listOf(item)) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true) }
                     HorizontalDivider()
                 }
             }
@@ -142,7 +142,8 @@ fun SwipeRow(onRight: () -> Unit, onLeft: (() -> Unit)?, content: @Composable ()
 }
 
 @Composable
-fun ItemRow(item: ItemWithFeed, onClick: () -> Unit, onStar: () -> Unit) {
+/** [fullTitles] : titres affichés en entier, sans coupure (Accueil). */
+fun ItemRow(item: ItemWithFeed, onClick: () -> Unit, onStar: () -> Unit, fullTitles: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -161,7 +162,7 @@ fun ItemRow(item: ItemWithFeed, onClick: () -> Unit, onStar: () -> Unit) {
                     item.feedTitle,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = if (fullTitles) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
@@ -171,7 +172,7 @@ fun ItemRow(item: ItemWithFeed, onClick: () -> Unit, onStar: () -> Unit) {
                 item.title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (item.read) FontWeight.Normal else FontWeight.Medium,
-                maxLines = 2,
+                maxLines = if (fullTitles) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
