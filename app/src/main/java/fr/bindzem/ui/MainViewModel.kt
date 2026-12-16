@@ -49,6 +49,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshing = true
         viewModelScope.launch {
             val (count, errors) = repo.refreshAll()
+            repo.dedupeQueue()
             refreshing = false
             val text = when {
                 errors.isNotEmpty() -> "$count nouveauté(s) · ${errors.size} flux en erreur"
@@ -60,6 +61,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Retire un élément (des nouveautés ou d'une liste de lecture), avec possibilité d'annuler. */
+    fun reorder(ordered: List<ItemWithFeed>) = viewModelScope.launch { repo.reorderQueue(ordered) }
+
     fun remove(item: ItemWithFeed) {
         viewModelScope.launch {
             repo.dismiss(item.id)

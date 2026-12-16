@@ -226,7 +226,46 @@ class Repository(context: Context) {
     suspend fun dismiss(id: Long) = dao.setStatus(id, ItemStatus.DONE)
 
     /** Envoie un élément dans sa liste de lecture (lecture en streaming). */
-    suspend fun queue(id: Long) = dao.setStatus(id, ItemStatus.QUEUED, System.currentTimeMillis())
+    suspend fun queue(id: Long) {
+        dao.setStatus(id, ItemStatus.QUEUED, System.currentTimeMillis())
+        dedupeQueue()
+    }
+
+    /**
+     * Retire les doublons de la liste de lecture : même vidéo YouTube, même fichier
+     * (adresse sans ses paramètres) ou même titre dans le même flux. On garde le premier de la liste.
+     * Renvoie le nombre de doublons retirés.
+     */
+    suspend fun dedupeQueue(): Int {
+        val queued = dao.queuedList()
+        fun key(i: ItemWithFeed): List<String> = listOfNotNull(
+            i.youtubeId?.let { "yt:$it" },
+            i.mediaUrl?.substringBefore('?')?.lowercase()?.let { "media:$it" },
+            "title:${i.feedId}:${i.title.trim().lowercase()}",
+        )
+        val seen = mutableSetOf<String>()
+        var removed = 0
+        for (i in queued) {
+            val keys = key(i)
+            if (keys.any { it in seen }) {
+                dao.setStatus(i.id, ItemStatus.DONE)
+                removed++
+            } else seen.addAll(keys)
+        }
+        return removed
+    }
+
+    /** Nouvel ordre d'une liste de lecture, après déplacement d'un épisode. */
+    suspend fun reorderQueue(ordered: List<ItemWithFeed>) {
+        // On réutilise les mêmes horodatages, dans le nouvel ordre : les autres listes ne bougent pas.
+        val times = ordered.map { it.queuedAt }.sorted()
+        var prev = Long.MIN_VALUE
+        ordered.forEachIndexed { index, item ->
+            val t = maxOf(times[index], prev + 1)
+            prev = t
+            if (t != item.queuedAt) dao.setStatus(item.id, ItemStatus.QUEUED, t)
+        }
+    }
 
     suspend fun restore(id: Long, status: String, queuedAt: Long = 0) = dao.setStatus(id, status, queuedAt)
 
@@ -255,6 +294,7 @@ class Repository(context: Context) {
 
     /** Au démarrage : télécharge les favoris qui n'ont pas leur fichier, efface les fichiers des non-favoris. */
     suspend fun syncDownloads() {
+        dedupeQueue()
         dao.filesWithoutFavorite().forEach { dropFile(it) }
         dao.favoritesWithoutFile().forEach { Downloads.enqueue(appContext, it) }
     }
@@ -437,6 +477,7 @@ class Repository(context: Context) {
                     favorites++
                 }
             }
+            dedupeQueue()
             ImportResult(added.get(), exists.get(), errors.get(), skipped, queued, favorites)
         } finally {
             db.close()

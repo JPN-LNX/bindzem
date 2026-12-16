@@ -84,6 +84,8 @@ dependencies {
     implementation("com.google.guava:guava:33.3.1-android")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    // Liste de lecture : appui long puis glisser pour changer l'ordre.
+    implementation("sh.calvin.reorderable:reorderable:3.1.0")
     // Article complet extrait de la page web quand le flux ne donne qu'un résumé.
     implementation("net.dankito.readability4j:readability4j:1.0.8") {
         exclude(group = "org.jsoup")

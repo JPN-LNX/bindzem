@@ -1,6 +1,17 @@
 package fr.bindzem.ui
 
 import android.text.format.DateUtils
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -81,22 +92,51 @@ fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> 
     }
 }
 
-/** Liste de lecture d'un type (News, Audio ou Vidéo). Droite = retirer. */
+/** Liste de lecture d'un type (News, Audio ou Vidéo). Droite = retirer ; appui long puis glisser = déplacer. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
     val all by vm.queued.collectAsState()
-    val items = all.filter { it.listType == type }
+    val fromDb = all.filter { it.listType == type }
+    // Copie locale pendant le déplacement, enregistrée au lâcher.
+    var items by remember { mutableStateOf(fromDb) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(fromDb) { if (!dragging) items = fromDb }
+    val listState = rememberLazyListState()
+    val haptic = LocalHapticFeedback.current
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        items = items.toMutableList().apply { add(to.index, removeAt(from.index)) }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
     PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         if (items.isEmpty()) {
             EmptyState("Liste de lecture ${FeedType.label(type)} vide.\nSur l'Accueil, balaie un élément vers la gauche pour l'ajouter ici.")
         } else {
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 items(items, key = { it.id }) { item ->
-                    SwipeRow(onRight = { vm.remove(item) }, onLeft = null) {
-                        ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) })
+                    ReorderableItem(reorderState, key = item.id) { isDragging ->
+                        val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "drag")
+                        Surface(
+                            shadowElevation = elevation,
+                            modifier = Modifier.longPressDraggableHandle(
+                                onDragStarted = {
+                                    dragging = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                onDragStopped = {
+                                    dragging = false
+                                    vm.reorder(items)
+                                },
+                            ),
+                        ) {
+                            Column {
+                                SwipeRow(onRight = { vm.remove(item) }, onLeft = null) {
+                                    ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) })
+                                }
+                                HorizontalDivider()
+                            }
+                        }
                     }
-                    HorizontalDivider()
                 }
             }
         }
