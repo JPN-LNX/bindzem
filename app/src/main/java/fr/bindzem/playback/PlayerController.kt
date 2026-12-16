@@ -11,6 +11,8 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import fr.bindzem.data.ItemWithFeed
 import fr.bindzem.data.Repository
+import fr.bindzem.music.MusicLibrary
+import fr.bindzem.music.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,7 +25,13 @@ import java.io.File
 
 /** État de lecture affiché par le mini-lecteur et l'écran de lecture. */
 data class PlaybackState(
+    /** Élément des flux en cours (null pour un morceau de musique). */
     val itemId: Long? = null,
+    /** Quelque chose est chargé dans le lecteur (flux ou musique). */
+    val active: Boolean = false,
+    /** Morceau de la bibliothèque musicale. */
+    val isMusic: Boolean = false,
+    val musicId: Long? = null,
     val title: String = "",
     val subtitle: String = "",
     val artwork: String? = null,
@@ -35,7 +43,7 @@ data class PlaybackState(
     val canShowVideo: Boolean = false,
 )
 
-class PlayerController(private val context: Context, private val repo: Repository) {
+class PlayerController(private val context: Context, private val repo: Repository, private val music: MusicLibrary) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var controller: MediaController? = null
     private var pending: (() -> Unit)? = null
@@ -64,6 +72,7 @@ class PlayerController(private val context: Context, private val repo: Repositor
 
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            saveMusicQueue()
             // L'élément précédent est fini : il quitte la liste de lecture.
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 lastItemId?.let { finished(it) }
@@ -83,12 +92,21 @@ class PlayerController(private val context: Context, private val repo: Repositor
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (!isPlaying) savePosition()
+            saveMusicQueue()
             refresh()
         }
     }
 
     private fun finished(id: Long) {
         scope.launch { repo.finishItem(id) }
+    }
+
+    /** Musique en cours : on garde sa file et sa position, pour la reprendre après un podcast. */
+    private fun saveMusicQueue() {
+        val c = controller ?: return
+        if (c.currentMediaItem?.mediaId?.startsWith("m:") != true) return
+        val ids = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaId.removePrefix("m:").toLongOrNull() }
+        music.saveQueue(ids, c.currentMediaItemIndex, c.currentPosition.coerceAtLeast(0))
     }
 
     private fun savePosition() {
@@ -103,7 +121,10 @@ class PlayerController(private val context: Context, private val repo: Repositor
             var n = 0
             while (isActive) {
                 refresh()
-                if (++n % 20 == 0 && controller?.isPlaying == true) savePosition()
+                if (++n % 20 == 0 && controller?.isPlaying == true) {
+                    savePosition()
+                    saveMusicQueue()
+                }
                 delay(500)
             }
         }
@@ -119,6 +140,9 @@ class PlayerController(private val context: Context, private val repo: Repositor
         val md = item.mediaMetadata
         _state.value = PlaybackState(
             itemId = item.mediaId.toLongOrNull(),
+            active = true,
+            isMusic = item.mediaId.startsWith("m:"),
+            musicId = item.mediaId.removePrefix("m:").toLongOrNull()?.takeIf { item.mediaId.startsWith("m:") },
             title = md.title?.toString() ?: "",
             subtitle = md.artist?.toString() ?: "",
             artwork = md.artworkUri?.toString(),
@@ -143,12 +167,62 @@ class PlayerController(private val context: Context, private val repo: Repositor
         connect {
             val c = controller ?: return@connect
             savePosition()
+            saveMusicQueue()
             c.setMediaItems(playable.map { it.toMediaItem(asVideo && it.youtubeId == null) }, 0, playable.first().positionMs)
             c.prepare()
             c.play()
         }
         return video
     }
+
+    /** Lit des morceaux de musique, à partir de [start] : ils remplacent la lecture en cours (dont la position est gardée). */
+    fun playMusic(tracks: List<Track>, start: Int, positionMs: Long = 0) {
+        if (tracks.isEmpty()) return
+        connect {
+            val c = controller ?: return@connect
+            savePosition()
+            saveMusicQueue()
+            c.setMediaItems(tracks.map { it.toMediaItem() }, start.coerceIn(0, tracks.size - 1), positionMs)
+            c.prepare()
+            c.play()
+        }
+    }
+
+    /** Reprend la file de musique gardée, là où elle s'était arrêtée. */
+    fun resumeMusic(): Boolean {
+        val (tracks, index, pos) = music.savedQueue()
+        if (tracks.isEmpty()) return false
+        playMusic(tracks, index, pos)
+        return true
+    }
+
+    /** File de musique : celle du lecteur si une musique joue, sinon celle gardée. */
+    fun musicQueue(): Pair<List<Track>, Int> {
+        val c = controller
+        if (c != null && c.currentMediaItem?.mediaId?.startsWith("m:") == true) {
+            val tracks = (0 until c.mediaItemCount).mapNotNull { music.byId(c.getMediaItemAt(it).mediaId.removePrefix("m:").toLongOrNull() ?: -1) }
+            return tracks to c.currentMediaItemIndex
+        }
+        val (tracks, index, _) = music.savedQueue()
+        return tracks to index
+    }
+
+    fun next() = controller?.seekToNextMediaItem()
+    fun previous() = controller?.seekToPrevious()
+
+    private fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
+        .setMediaId("m:$id")
+        .setUri(uri)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(artist)
+                .setAlbumTitle(album)
+                .setArtworkUri(artUri)
+                .setExtras(android.os.Bundle().apply { putBoolean("local", true) })
+                .build()
+        )
+        .build()
 
     /** Affiche l'image de la vidéo YouTube en cours (elle était lue en son seul), à la même position. */
     fun showVideo() {

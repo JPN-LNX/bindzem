@@ -2,6 +2,7 @@ package fr.bindzem
 
 import android.app.Application
 import fr.bindzem.data.Repository
+import fr.bindzem.music.MusicLibrary
 import fr.bindzem.playback.PlayerController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,11 +14,14 @@ class BindZemApp : Application() {
         private set
     lateinit var player: PlayerController
         private set
+    lateinit var music: MusicLibrary
+        private set
 
     override fun onCreate() {
         super.onCreate()
         repo = Repository(this)
-        player = PlayerController(this, repo)
+        music = MusicLibrary(this)
+        player = PlayerController(this, repo, music)
         // Favoris à télécharger, et ménage des fichiers des versions précédentes.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { repo.syncDownloads() }
     }

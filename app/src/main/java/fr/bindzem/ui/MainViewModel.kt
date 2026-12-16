@@ -27,6 +27,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val bz = app as BindZemApp
     val repo: Repository = bz.repo
     val player = bz.player
+    val music = bz.music
+
+    fun scanMusic() = viewModelScope.launch { music.scan() }
 
     val newItems = repo.dao.newItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val queued = repo.dao.queuedItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

@@ -1,5 +1,8 @@
 package fr.bindzem.ui
 
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+
 import android.content.Intent
 import android.net.Uri
 import android.view.ViewGroup
@@ -180,7 +183,7 @@ private fun articleHtml(item: ItemWithFeed, dark: Boolean): String {
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, onShowVideo: () -> Unit) {
-    LaunchedEffect(state.itemId) { if (state.itemId == null) onBack() }
+    LaunchedEffect(state.active) { if (!state.active) onBack() }
     var dragging by remember { mutableStateOf<Float?>(null) }
     Scaffold(
         topBar = {
@@ -221,13 +224,18 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
             }
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                IconButton(onClick = { vm.player.seekBack() }, modifier = Modifier.size(56.dp)) {
+                // Musique : morceau précédent / suivant ; flux : reculer / avancer de 30 s.
+                if (state.isMusic) IconButton(onClick = { vm.player.previous() }, modifier = Modifier.size(56.dp)) {
+                    Icon(Icons.Filled.SkipPrevious, "Morceau précédent", Modifier.size(36.dp))
+                } else IconButton(onClick = { vm.player.seekBack() }, modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Filled.Replay30, "Reculer de 30 s", Modifier.size(36.dp))
                 }
                 FilledIconButton(onClick = { vm.player.togglePlay() }, modifier = Modifier.size(72.dp), colors = IconButtonDefaults.filledIconButtonColors()) {
                     Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) "Pause" else "Lecture", Modifier.size(40.dp))
                 }
-                IconButton(onClick = { vm.player.seekForward() }, modifier = Modifier.size(56.dp)) {
+                if (state.isMusic) IconButton(onClick = { vm.player.next() }, modifier = Modifier.size(56.dp)) {
+                    Icon(Icons.Filled.SkipNext, "Morceau suivant", Modifier.size(36.dp))
+                } else IconButton(onClick = { vm.player.seekForward() }, modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Filled.Forward30, "Avancer de 30 s", Modifier.size(36.dp))
                 }
             }

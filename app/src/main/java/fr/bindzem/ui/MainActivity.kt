@@ -1,5 +1,10 @@
 package fr.bindzem.ui
 
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -119,15 +124,28 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var overlay by remember { mutableStateOf<Overlay?>(null) }
     var openFeed by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Mode Musique : sélecteur « Flux | Musique » en haut, sa propre barre du bas.
+    var musicMode by rememberSaveable { mutableStateOf(false) }
+    var musicTab by rememberSaveable { mutableStateOf(MusicTab.TRACKS) }
+    var musicDetail by remember { mutableStateOf<MusicDetail?>(null) }
+    var showMusicFolders by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val playback by vm.player.state.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    LaunchedEffect(playback.itemId) {
+    val musicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.scanMusic()
+    }
+    LaunchedEffect(musicMode) {
+        if (musicMode) {
+            if (vm.music.hasPermission()) vm.scanMusic() else musicPermission.launch(vm.music.permission)
+        }
+    }
+    LaunchedEffect(playback.active) {
         // Android 13+ : la notification de lecture (commandes sur l'écran verrouillé) demande une autorisation.
-        if (playback.itemId != null && Build.VERSION.SDK_INT >= 33 &&
+        if (playback.active && Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
@@ -155,10 +173,13 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         }
     }
 
-    BackHandler(enabled = overlay != null || openFeed != null || tab != Tab.HOME) {
+    BackHandler(enabled = overlay != null || openFeed != null || musicDetail != null || musicMode || tab != Tab.HOME) {
         when {
             overlay != null -> overlay = null
             openFeed != null -> openFeed = null
+            musicDetail != null -> musicDetail = null
+            musicMode && musicTab != MusicTab.TRACKS -> musicTab = MusicTab.TRACKS
+            musicMode -> musicMode = false
             else -> tab = Tab.HOME
         }
     }
@@ -202,12 +223,54 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         FeedEpisodesScreen(vm, id, snackbar, onBack = { openFeed = null }, onOpen = openItem)
         return
     }
+    musicDetail?.let { d ->
+        Scaffold(bottomBar = {
+            if (playback.active) MiniPlayer(playback, onToggle = { vm.player.togglePlay() }, onOpen = { overlay = Overlay.Player })
+        }) { p ->
+            Box(Modifier.padding(p)) { MusicDetailScreen(vm, d, onBack = { musicDetail = null }) }
+        }
+        return
+    }
+    if (showMusicFolders) MusicFolderDialog(vm) { showMusicFolders = false }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(tab.label) },
+                title = {
+                    SingleChoiceSegmentedButtonRow {
+                        SegmentedButton(selected = !musicMode, onClick = { musicMode = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Flux") }
+                        SegmentedButton(selected = musicMode, onClick = { musicMode = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Musique") }
+                    }
+                },
                 actions = {
+                    if (musicMode) {
+                        IconButton(onClick = {
+                            val (q, index) = vm.player.musicQueue()
+                            musicDetail = MusicDetail("File d'attente", q, current = index.coerceAtLeast(0))
+                        }) { Icon(Icons.AutoMirrored.Outlined.QueueMusic, "File d'attente") }
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "Menu") }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text("Dossier de musique")
+                                            Text(
+                                                vm.music.folder.collectAsState().value ?: "Toute la musique",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    },
+                                    onClick = { menuOpen = false; showMusicFolders = true },
+                                )
+                                DropdownMenuItem(text = { Text("Actualiser la bibliothèque") }, onClick = {
+                                    menuOpen = false
+                                    vm.scanMusic()
+                                })
+                            }
+                        }
+                    } else {
                     IconButton(onClick = { vm.refresh() }) { Icon(Icons.Outlined.Refresh, "Actualiser") }
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "Menu") }
@@ -245,17 +308,28 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                             }
                         }
                     }
+                    }
                 },
             )
         },
         bottomBar = {
             Column {
-                if (playback.itemId != null) {
+                if (playback.active) {
                     MiniPlayer(playback, onToggle = { vm.player.togglePlay() }, onOpen = {
                         overlay = if (playback.isVideo) Overlay.Video else Overlay.Player
                     })
                 }
-                NavigationBar {
+                if (musicMode) NavigationBar {
+                    MusicTab.entries.forEach { t ->
+                        NavigationBarItem(
+                            selected = musicTab == t,
+                            onClick = { musicTab = t },
+                            icon = { Icon(t.icon, contentDescription = t.label) },
+                            label = { Text(t.label) },
+                            alwaysShowLabel = false,
+                        )
+                    }
+                } else NavigationBar {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t,
@@ -271,7 +345,11 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            when (tab) {
+            if (musicMode) MusicTabScreen(
+                vm, musicTab,
+                onRequestPermission = { musicPermission.launch(vm.music.permission) },
+                onOpenDetail = { musicDetail = it },
+            ) else when (tab) {
                 Tab.HOME -> HomeScreen(vm, openItem)
                 Tab.NEWS -> QueueScreen(vm, FeedType.NEWS, openItem)
                 Tab.AUDIO -> QueueScreen(vm, FeedType.AUDIO, openItem)
@@ -289,7 +367,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     }
 
     // Une adresse partagée vers l'appli ouvre l'onglet Feeds et sa fenêtre d'ajout.
-    LaunchedEffect(sharedUrl) { if (sharedUrl != null) tab = Tab.FEEDS }
+    LaunchedEffect(sharedUrl) { if (sharedUrl != null) { musicMode = false; tab = Tab.FEEDS } }
 }
 
 @Composable
