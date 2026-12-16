@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.PlaylistAdd
+import androidx.compose.material.icons.outlined.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
@@ -168,6 +169,7 @@ fun ItemRow(item: ItemWithFeed, onClick: () -> Unit, onStar: () -> Unit, fullTit
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                if (item.status == "QUEUED") Icon(Icons.Outlined.PlaylistAddCheck, "En liste de lecture", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
                 if (item.localPath != null) Icon(Icons.Outlined.DownloadDone, "Téléchargé", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
             }
             Text(

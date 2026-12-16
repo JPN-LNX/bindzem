@@ -12,6 +12,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -31,13 +33,18 @@ import fr.bindzem.data.ItemWithFeed
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeedEpisodesScreen(vm: MainViewModel, feedId: Long, onBack: () -> Unit, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
+fun FeedEpisodesScreen(
+    vm: MainViewModel, feedId: Long, snackbar: SnackbarHostState,
+    onBack: () -> Unit, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit,
+) {
     val feeds by vm.feeds.collectAsState()
     val feed = feeds.firstOrNull { it.id == feedId }
     val items by remember(feedId) { vm.feedItems(feedId) }.collectAsState(initial = emptyList())
     var options by remember { mutableStateOf(false) }
 
     Scaffold(
+        // Confirmation « Ajouté à la liste … » après un glissement.
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(feed?.title ?: "", maxLines = 2, overflow = TextOverflow.Ellipsis) },

@@ -199,7 +199,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     }
 
     openFeed?.let { id ->
-        FeedEpisodesScreen(vm, id, onBack = { openFeed = null }, onOpen = openItem)
+        FeedEpisodesScreen(vm, id, snackbar, onBack = { openFeed = null }, onOpen = openItem)
         return
     }
 
