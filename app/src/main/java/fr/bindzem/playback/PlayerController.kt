@@ -2,7 +2,6 @@ package fr.bindzem.playback
 
 import android.content.ComponentName
 import android.content.Context
-import android.net.ConnectivityManager
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
@@ -32,6 +31,8 @@ data class PlaybackState(
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val isVideo: Boolean = false,
+    /** Vidéo YouTube lue en son seul : l'image peut être affichée à la demande. */
+    val canShowVideo: Boolean = false,
 )
 
 class PlayerController(private val context: Context, private val repo: Repository) {
@@ -125,28 +126,46 @@ class PlayerController(private val context: Context, private val repo: Repositor
             positionMs = c.currentPosition.coerceAtLeast(0),
             durationMs = c.duration.takeIf { it > 0 } ?: 0,
             isVideo = md.extras?.getBoolean("video") == true,
+            canShowVideo = md.extras?.getString("yt") != null && md.extras?.getBoolean("video") != true &&
+                md.extras?.getBoolean("local") != true,
         )
     }
 
     /**
      * Lit une liste d'éléments à partir de [start] ; les suivants s'enchaînent.
-     * Renvoie true si la lecture est en vidéo (en données mobiles, une vidéo YouTube passe en audio seul).
+     * Les vidéos YouTube sont lues en son seul (l'image s'affiche à la demande, voir [showVideo]).
+     * Renvoie true si la lecture commence en vidéo.
      */
     fun playList(items: List<ItemWithFeed>, start: Int, asVideo: Boolean): Boolean {
         val playable = items.drop(start).filter { it.localPath != null || it.mediaUrl != null || it.youtubeId != null }
         if (playable.isEmpty()) return false
-        val metered = (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
-        val first = playable.first()
-        val video = asVideo && !(first.youtubeId != null && (metered || first.localPath != null))
+        val video = asVideo && playable.first().youtubeId == null
         connect {
             val c = controller ?: return@connect
             savePosition()
-            val mediaItems = playable.map { it.toMediaItem(asVideo && !(metered && it.youtubeId != null)) }
-            c.setMediaItems(mediaItems, 0, first.positionMs)
+            c.setMediaItems(playable.map { it.toMediaItem(asVideo && it.youtubeId == null) }, 0, playable.first().positionMs)
             c.prepare()
             c.play()
         }
         return video
+    }
+
+    /** Affiche l'image de la vidéo YouTube en cours (elle était lue en son seul), à la même position. */
+    fun showVideo() {
+        val c = controller ?: return
+        val item = c.currentMediaItem ?: return
+        val extrasNow = item.mediaMetadata.extras ?: return
+        if (extrasNow.getBoolean("local")) return
+        val id = extrasNow.getString("yt") ?: return
+        val pos = c.currentPosition
+        val extras = android.os.Bundle(item.mediaMetadata.extras ?: android.os.Bundle()).apply { putBoolean("video", true) }
+        val videoItem = item.buildUpon()
+            .setUri("yt://$id?mode=video")
+            .setMediaMetadata(item.mediaMetadata.buildUpon().setExtras(extras).build())
+            .build()
+        c.replaceMediaItem(c.currentMediaItemIndex, videoItem)
+        c.seekTo(pos)
+        c.play()
     }
 
     fun togglePlay() {
@@ -168,13 +187,14 @@ class PlayerController(private val context: Context, private val repo: Repositor
     fun attach() = connect { refresh() }
 
     private fun ItemWithFeed.toMediaItem(asVideo: Boolean): MediaItem {
-        // Un fichier téléchargé d'une vidéo YouTube ne contient que le son.
-        val video = asVideo && !(localPath != null && youtubeId != null)
+        val video = asVideo && youtubeId == null
         val extras = android.os.Bundle().apply {
             putBoolean("video", video)
             youtubeId?.let { putString("yt", it) }
+            putBoolean("local", localPath != null)
         }
         val uri = when {
+            localPath != null && localPath.startsWith("content://") -> Uri.parse(localPath)
             localPath != null -> Uri.fromFile(File(localPath))
             mediaUrl != null -> Uri.parse(mediaUrl)
             else -> Uri.parse("yt://$youtubeId?mode=" + if (video) "video" else "audio")

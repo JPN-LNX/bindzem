@@ -217,48 +217,44 @@ class Repository(context: Context) {
 
     // ---------- Éléments ----------
 
-    /** Retire un élément de sa liste : téléchargement annulé, fichier effacé sauf favori. */
-    suspend fun dismiss(id: Long) {
-        dao.setStatus(id, ItemStatus.DONE)
-        dropFile(id)
-    }
+    /** Retire un élément (des nouveautés ou d'une liste). Le fichier d'un favori est gardé. */
+    suspend fun dismiss(id: Long) = dao.setStatus(id, ItemStatus.DONE)
 
-    /** Envoie un élément dans sa liste de lecture et lance son téléchargement (Audio, Vidéo). */
-    suspend fun queue(id: Long) {
-        dao.setStatus(id, ItemStatus.QUEUED, System.currentTimeMillis())
-        dao.itemWithFeed(id)?.let { Downloads.enqueue(appContext, it) }
-    }
+    /** Envoie un élément dans sa liste de lecture (lecture en streaming). */
+    suspend fun queue(id: Long) = dao.setStatus(id, ItemStatus.QUEUED, System.currentTimeMillis())
 
-    suspend fun restore(id: Long, status: String, queuedAt: Long = 0) {
-        dao.setStatus(id, status, queuedAt)
-        if (status == ItemStatus.QUEUED) dao.itemWithFeed(id)?.let { Downloads.enqueue(appContext, it) }
-    }
+    suspend fun restore(id: Long, status: String, queuedAt: Long = 0) = dao.setStatus(id, status, queuedAt)
 
-    /** Élément lu jusqu'au bout : il quitte sa liste de lecture et son fichier est effacé, sauf favori. */
+    /** Élément lu jusqu'au bout : il quitte sa liste de lecture. */
     suspend fun finishItem(id: Long) {
         dao.setStatus(id, ItemStatus.DONE)
         dao.setPosition(id, 0)
         dao.setRead(id, true)
-        dropFile(id)
     }
 
-    private suspend fun dropFile(id: Long) {
-        Downloads.cancel(appContext, id)
-        val item = dao.itemWithFeed(id)
-        if (item?.favorite == true && item.localPath != null) return
+    /** Étoile : un favori est téléchargé ; retirer l'étoile efface le fichier. */
+    suspend fun setFavorite(id: Long, fav: Boolean) {
+        dao.setFavorite(id, fav)
+        val item = dao.itemWithFeed(id) ?: return
+        if (fav) Downloads.enqueue(appContext, item) else dropFile(item)
+    }
+
+    private suspend fun dropFile(item: ItemWithFeed) {
+        Downloads.cancel(appContext, item.id)
         withContext(Dispatchers.IO) {
-            Downloads.dir(appContext).listFiles { f -> f.name.startsWith("$id.") }?.forEach { it.delete() }
+            Downloads.deleteParts(appContext, item.id)
+            item.localPath?.let { Downloads.deleteLocal(appContext, it) }
         }
-        if (item?.localPath != null) dao.setLocalPath(id, null)
+        if (item.localPath != null) dao.setLocalPath(item.id, null)
     }
 
-    /** Au démarrage : relance les téléchargements des éléments en liste qui n'ont pas encore leur fichier. */
-    suspend fun scheduleMissingDownloads() {
-        dao.queuedWithoutFile().forEach { Downloads.enqueue(appContext, it) }
+    /** Au démarrage : télécharge les favoris qui n'ont pas leur fichier, efface les fichiers des non-favoris. */
+    suspend fun syncDownloads() {
+        dao.filesWithoutFavorite().forEach { dropFile(it) }
+        dao.favoritesWithoutFile().forEach { Downloads.enqueue(appContext, it) }
     }
 
     suspend fun markRead(id: Long) = dao.setRead(id, true)
-    suspend fun setFavorite(id: Long, fav: Boolean) = dao.setFavorite(id, fav)
 
     // ---------- OPML ----------
 

@@ -23,7 +23,9 @@ import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.SmartDisplay
-import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -69,7 +71,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> 
                     SwipeRow(
                         onRight = { vm.remove(item) },
                         onLeft = { vm.queue(item) },
-                    ) { ItemRow(item, onClick = { onOpen(item, listOf(item)) }) }
+                    ) { ItemRow(item, onClick = { onOpen(item, listOf(item)) }, onStar = { vm.toggleFavorite(item) }) }
                     HorizontalDivider()
                 }
             }
@@ -90,7 +92,7 @@ fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<Ite
             LazyColumn(Modifier.fillMaxSize()) {
                 items(items, key = { it.id }) { item ->
                     SwipeRow(onRight = { vm.remove(item) }, onLeft = null) {
-                        ItemRow(item, onClick = { onOpen(item, items) })
+                        ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) })
                     }
                     HorizontalDivider()
                 }
@@ -140,7 +142,7 @@ fun SwipeRow(onRight: () -> Unit, onLeft: (() -> Unit)?, content: @Composable ()
 }
 
 @Composable
-fun ItemRow(item: ItemWithFeed, onClick: () -> Unit) {
+fun ItemRow(item: ItemWithFeed, onClick: () -> Unit, onStar: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -163,7 +165,6 @@ fun ItemRow(item: ItemWithFeed, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (item.favorite) Icon(Icons.Outlined.Star, "Favori", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
                 if (item.localPath != null) Icon(Icons.Outlined.DownloadDone, "Téléchargé", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
             }
             Text(
@@ -178,6 +179,11 @@ fun ItemRow(item: ItemWithFeed, onClick: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        // Étoile : un favori est gardé et, pour l'audio et la vidéo, téléchargé sur le téléphone.
+        IconButton(onClick = onStar) {
+            if (item.favorite) Icon(Icons.Filled.Star, "Retirer des favoris", tint = MaterialTheme.colorScheme.primary)
+            else Icon(Icons.Outlined.StarOutline, "Mettre en favori", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

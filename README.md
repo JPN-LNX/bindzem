@@ -18,10 +18,11 @@ Chaque envoi de code sur `main` lance une compilation (onglet **Actions**). L'AP
 - Vue article (contenu du flux), favoris, partage.
 - Actualisation manuelle (tirer vers le bas ou bouton ↻). Thème clair/sombre du système, accent vert.
 
-## Ajouté en 0.2
+## Ajouté en 0.2 et 0.3
 
-- Téléchargement automatique dès qu'un élément entre dans la liste Audio ou Vidéo (wifi et données mobiles ; vidéos de podcasts en wifi seulement ; limite 35 Go). Fichier effacé quand l'élément est fini ou retiré, sauf favori.
-- Lecture YouTube intégrée (NewPipeExtractor) : vidéo jusqu'en 720p, ou son seul (réglage « Audio seul » par chaîne, et automatiquement en données mobiles). Les vidéos YouTube téléchargées ne gardent que le son.
+- Tout se lit en streaming. Seuls les favoris (étoile sur chaque élément) sont téléchargés ; retirer l'étoile efface le fichier.
+- Dossier de téléchargement au choix (menu ⋮), sinon le dossier de l'appli. Fichiers nommés « Flux - Titre ». Limite 35 Go.
+- Lecture YouTube intégrée (NewPipeExtractor) : son seul par défaut, bouton « Afficher la vidéo » (jusqu'en 720p) sur l'écran de lecture. Les favoris YouTube sont téléchargés en son seul.
 - SponsorBlock : sponsors et autopromotion sautés automatiquement.
 - Chaînes YouTube suivies sans leurs Shorts.
 

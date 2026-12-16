@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,10 +30,12 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay30
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -152,7 +155,7 @@ private fun articleHtml(item: ItemWithFeed, dark: Boolean): String {
 
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit) {
+fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, onShowVideo: () -> Unit) {
     LaunchedEffect(state.itemId) { if (state.itemId == null) onBack() }
     var dragging by remember { mutableStateOf<Float?>(null) }
     Scaffold(
@@ -202,6 +205,14 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit) {
                 }
                 IconButton(onClick = { vm.player.seekForward() }, modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Filled.Forward30, "Avancer de 30 s", Modifier.size(36.dp))
+                }
+            }
+            if (state.canShowVideo) {
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(onClick = onShowVideo) {
+                    Icon(Icons.Outlined.SmartDisplay, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Afficher la vidéo")
                 }
             }
         }

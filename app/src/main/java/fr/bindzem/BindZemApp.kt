@@ -18,7 +18,7 @@ class BindZemApp : Application() {
         super.onCreate()
         repo = Repository(this)
         player = PlayerController(this, repo)
-        // Relance les téléchargements interrompus (ou d'avant la version qui les a ajoutés).
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { repo.scheduleMissingDownloads() }
+        // Favoris à télécharger, et ménage des fichiers des versions précédentes.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { repo.syncDownloads() }
     }
 }

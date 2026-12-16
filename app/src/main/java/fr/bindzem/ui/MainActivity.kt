@@ -134,6 +134,15 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { vm.importOpml(it) }
     }
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) {
+            context.contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+            fr.bindzem.data.Downloads.setFolder(context, uri)
+            vm.message("Favoris téléchargés dans : " + fr.bindzem.data.Downloads.folderName(context))
+        }
+    }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-opml")) { uri: Uri? ->
         uri?.let { vm.exportOpml(it) }
     }
@@ -170,7 +179,10 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
             return
         }
         Overlay.Player -> {
-            PlayerScreen(vm, playback, onBack = { overlay = null })
+            PlayerScreen(vm, playback, onBack = { overlay = null }, onShowVideo = {
+                vm.player.showVideo()
+                overlay = Overlay.Video
+            })
             return
         }
         Overlay.Video -> {
@@ -197,6 +209,29 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                                 menuOpen = false
                                 exportLauncher.launch("bindzem-abonnements.opml")
                             })
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("Dossier de téléchargement")
+                                        Text(
+                                            fr.bindzem.data.Downloads.folderName(context),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    folderLauncher.launch(null)
+                                },
+                            )
+                            if (fr.bindzem.data.Downloads.folder(context) != null) {
+                                DropdownMenuItem(text = { Text("Revenir au dossier de l'appli") }, onClick = {
+                                    menuOpen = false
+                                    fr.bindzem.data.Downloads.setFolder(context, null)
+                                    vm.message("Favoris téléchargés dans le dossier de l'appli")
+                                })
+                            }
                         }
                     }
                 },
