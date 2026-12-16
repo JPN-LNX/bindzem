@@ -222,6 +222,24 @@ class PlayerController(private val context: Context, private val repo: Repositor
         music.saveQueue(ids, newCurrent.coerceAtLeast(0), if (index == current) 0 else pos)
     }
 
+    /** Morceau effacé du téléphone : il disparaît de la file (en cours et gardée). */
+    fun removeMusicTrack(id: Long) {
+        val c = controller
+        if (c != null) {
+            for (i in c.mediaItemCount - 1 downTo 0) if (c.getMediaItemAt(i).mediaId == "m:$id") c.removeMediaItem(i)
+            saveMusicQueue()
+        }
+        val (tracks, current, pos) = music.savedQueue()
+        val index = tracks.indexOfFirst { it.id == id }
+        if (index >= 0) removeMusicAtSaved(tracks, current, pos, index)
+    }
+
+    private fun removeMusicAtSaved(tracks: List<Track>, current: Int, pos: Long, index: Int) {
+        val ids = tracks.map { it.id }.toMutableList().apply { removeAt(index) }
+        val newCurrent = if (index < current) current - 1 else current
+        music.saveQueue(ids, newCurrent.coerceAtLeast(0), if (index == current) 0 else pos)
+    }
+
     fun next() = controller?.seekToNextMediaItem()
     fun previous() = controller?.seekToPrevious()
 

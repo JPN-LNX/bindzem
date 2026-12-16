@@ -226,6 +226,7 @@ fun rememberTrackDeleter(vm: MainViewModel): (Track) -> Unit {
         if (t == null || result.resultCode != android.app.Activity.RESULT_OK) return@rememberLauncherForActivityResult
         // Android 10 : l'autorisation est donnée, il reste à effacer.
         if (Build.VERSION.SDK_INT == 29) runCatching { context.contentResolver.delete(t.uri, null, null) }
+        vm.player.removeMusicTrack(t.id)
         vm.music.forget(t)
         vm.message("Morceau supprimé")
     }
@@ -237,6 +238,7 @@ fun rememberTrackDeleter(vm: MainViewModel): (Track) -> Unit {
                 launcher.launch(IntentSenderRequest.Builder(req.intentSender).build())
             } else {
                 context.contentResolver.delete(t.uri, null, null)
+                vm.player.removeMusicTrack(t.id)
                 vm.music.forget(t)
                 vm.message("Morceau supprimé")
             }
@@ -363,4 +365,36 @@ private fun FolderChoice(label: String, selected: Boolean, indent: Int = 0, onCl
         Spacer(Modifier.width(8.dp))
         Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+/**
+ * Mini-lecteur de l'appli. Pour un morceau de musique, il ajoute l'étoile (favori)
+ * et la poubelle (supprimer le morceau du téléphone).
+ */
+@Composable
+fun AppMiniPlayer(vm: MainViewModel, state: fr.bindzem.playback.PlaybackState, onOpen: () -> Unit) {
+    val favs by vm.music.favorites.collectAsState()
+    val track = state.musicId?.let { vm.music.byId(it) }
+    val delete = rememberTrackDeleter(vm)
+    var confirm by remember { mutableStateOf(false) }
+    MiniPlayer(
+        state, onToggle = { vm.player.togglePlay() }, onOpen = onOpen,
+        extra = if (track == null) null else ({
+            IconButton(onClick = { vm.music.toggleFavorite(track) }) {
+                if (track.key in favs) Icon(Icons.Filled.Star, "Retirer des favoris", tint = MaterialTheme.colorScheme.primary)
+                else Icon(Icons.Outlined.StarOutline, "Mettre en favori")
+            }
+            // Depuis Android 11, le système demande lui-même confirmation.
+            IconButton(onClick = { if (Build.VERSION.SDK_INT >= 30) delete(track) else confirm = true }) {
+                Icon(Icons.Outlined.Delete, "Supprimer le morceau du téléphone")
+            }
+        }),
+    )
+    if (confirm && track != null) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Supprimer ce morceau ?") },
+        text = { Text("« ${track.title} » de ${track.artist} sera effacé du téléphone. Cette action est définitive.") },
+        confirmButton = { TextButton(onClick = { confirm = false; delete(track) }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuler") } },
+    )
 }

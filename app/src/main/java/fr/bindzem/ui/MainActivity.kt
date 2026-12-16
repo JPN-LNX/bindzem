@@ -225,7 +225,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     }
     musicDetail?.let { d ->
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
-            if (playback.active) MiniPlayer(playback, onToggle = { vm.player.togglePlay() }, onOpen = { overlay = Overlay.Player })
+            if (playback.active) AppMiniPlayer(vm, playback, onOpen = { overlay = Overlay.Player })
         }) { p ->
             Box(Modifier.padding(p)) {
                 MusicDetailScreen(
@@ -324,7 +324,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         bottomBar = {
             Column {
                 if (playback.active) {
-                    MiniPlayer(playback, onToggle = { vm.player.togglePlay() }, onOpen = {
+                    AppMiniPlayer(vm, playback, onOpen = {
                         overlay = if (playback.isVideo) Overlay.Video else Overlay.Player
                     })
                 }
@@ -380,7 +380,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
 }
 
 @Composable
-fun MiniPlayer(state: PlaybackState, onToggle: () -> Unit, onOpen: () -> Unit) {
+fun MiniPlayer(state: PlaybackState, onToggle: () -> Unit, onOpen: () -> Unit, extra: (@Composable () -> Unit)? = null) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column {
             Row(
@@ -398,6 +398,7 @@ fun MiniPlayer(state: PlaybackState, onToggle: () -> Unit, onOpen: () -> Unit) {
                     Text(state.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
                     Text(state.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 }
+                extra?.invoke()
                 IconButton(onClick = onToggle) {
                     Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) "Pause" else "Lecture")
                 }
