@@ -150,6 +150,13 @@ class MusicLibrary(context: Context) {
 
     fun byId(id: Long) = all.firstOrNull { it.id == id }
 
+    /** Morceau effacé du téléphone : on le retire de la bibliothèque sans tout relire. */
+    fun forget(t: Track) {
+        all = all.filter { it.id != t.id }
+        applyFolder()
+        if (t.key in _favorites.value) toggleFavorite(t)
+    }
+
     // ---------- File d'attente de la musique (séparée de la liste de lecture des flux) ----------
 
     fun saveQueue(ids: List<Long>, index: Int, positionMs: Long) {

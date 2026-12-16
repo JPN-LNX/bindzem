@@ -1,5 +1,23 @@
 package fr.bindzem.ui
 
+import android.app.RecoverableSecurityException
+import android.os.Build
+import android.provider.MediaStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -82,10 +100,11 @@ fun MusicTabScreen(vm: MainViewModel, tab: MusicTab, onRequestPermission: () -> 
         return
     }
     when (tab) {
-        MusicTab.TRACKS -> TrackList(vm, tracks, favs, current = -1)
+        MusicTab.TRACKS -> TrackList(vm, tracks, favs, current = -1, header = { ShuffleButton(vm, tracks) })
         MusicTab.ALBUMS -> {
             val albums = tracks.groupBy { it.albumId }.values.sortedBy { it.first().album.lowercase() }
             LazyColumn(Modifier.fillMaxSize()) {
+                item { ShuffleButton(vm, tracks) }
                 items(albums, key = { it.first().albumId }) { list ->
                     val first = list.first()
                     GroupRow(
@@ -99,6 +118,7 @@ fun MusicTabScreen(vm: MainViewModel, tab: MusicTab, onRequestPermission: () -> 
         MusicTab.ARTISTS -> {
             val artists = tracks.groupBy { it.artist }.toList().sortedBy { it.first.lowercase() }
             LazyColumn(Modifier.fillMaxSize()) {
+                item { ShuffleButton(vm, tracks) }
                 items(artists, key = { it.first }) { (artist, list) ->
                     val albums = list.map { it.album }.distinct().size
                     GroupRow(art = list.first().artUri, icon = Icons.Outlined.Person, title = artist, subtitle = "$albums album(s) · ${list.size} morceau(x)") {
@@ -113,6 +133,8 @@ fun MusicTabScreen(vm: MainViewModel, tab: MusicTab, onRequestPermission: () -> 
             val favorites = vm.music.favoriteTracks(tracks, favs)
             LazyColumn(Modifier.fillMaxSize()) {
                 item {
+                    // Playlists : mélange des récents et des favoris.
+                    ShuffleButton(vm, (recent + favorites).distinctBy { it.id })
                     GroupRow(art = null, icon = Icons.Outlined.History, title = "Récemment ajoutés", subtitle = "Depuis 3 mois · ${recent.size} morceau(x)") {
                         onOpenDetail(MusicDetail("Récemment ajoutés", recent))
                     }
@@ -129,23 +151,109 @@ fun MusicTabScreen(vm: MainViewModel, tab: MusicTab, onRequestPermission: () -> 
 
 /** Morceaux ; un toucher lance la lecture de la liste à partir de ce morceau. */
 @Composable
-fun TrackList(vm: MainViewModel, tracks: List<Track>, favs: Set<String>, current: Int, header: (@Composable () -> Unit)? = null) {
+fun TrackList(
+    vm: MainViewModel, tracks: List<Track>, favs: Set<String>, current: Int,
+    header: (@Composable () -> Unit)? = null,
+    /** File d'attente : le menu propose aussi « Retirer de la file ». */
+    onRemoveFromQueue: ((Int) -> Unit)? = null,
+) {
     if (tracks.isEmpty()) {
         EmptyState("Aucun morceau ici pour l'instant.")
         return
     }
+    val delete = rememberTrackDeleter(vm)
+    var menuFor by remember { mutableStateOf<Int?>(null) }
+    var confirm by remember { mutableStateOf<Track?>(null) }
     LazyColumn(Modifier.fillMaxSize()) {
         header?.let { h -> item { h() } }
         itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { index, t ->
-            TrackRow(t, favorite = t.key in favs, playing = index == current, onClick = { vm.player.playMusic(tracks, index) }, onStar = { vm.music.toggleFavorite(t) })
+            Box {
+                TrackRow(
+                    t, favorite = t.key in favs, playing = index == current,
+                    onClick = { vm.player.playMusic(tracks, index) },
+                    onLongClick = { menuFor = index },
+                    onStar = { vm.music.toggleFavorite(t) },
+                )
+                DropdownMenu(expanded = menuFor == index, onDismissRequest = { menuFor = null }) {
+                    if (onRemoveFromQueue != null) DropdownMenuItem(
+                        text = { Text("Retirer de la file") },
+                        leadingIcon = { Icon(Icons.Outlined.RemoveCircleOutline, null) },
+                        onClick = { menuFor = null; onRemoveFromQueue(index) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Supprimer du téléphone") },
+                        leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                        onClick = { menuFor = null; confirm = t },
+                    )
+                }
+            }
             HorizontalDivider()
+        }
+    }
+    confirm?.let { t ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("Supprimer ce morceau ?") },
+            text = { Text("« ${t.title} » de ${t.artist} sera effacé du téléphone. Cette action est définitive.") },
+            confirmButton = { TextButton(onClick = { confirm = null; delete(t) }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Annuler") } },
+        )
+    }
+}
+
+/** Bouton « Lecture aléatoire » : lit les morceaux donnés dans un ordre mélangé. */
+@Composable
+fun ShuffleButton(vm: MainViewModel, tracks: List<Track>) {
+    if (tracks.isEmpty()) return
+    FilledTonalButton(onClick = { vm.player.playMusic(tracks.shuffled(), 0) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Icon(Icons.Filled.Shuffle, null)
+        Spacer(Modifier.width(8.dp))
+        Text("Lecture aléatoire (${tracks.size})")
+    }
+}
+
+/**
+ * Efface un morceau du téléphone. Depuis Android 10, le système affiche sa propre confirmation :
+ * on lance sa demande, puis on retire le morceau de la bibliothèque si elle est acceptée.
+ */
+@Composable
+fun rememberTrackDeleter(vm: MainViewModel): (Track) -> Unit {
+    val context = LocalContext.current
+    var pending by remember { mutableStateOf<Track?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val t = pending
+        pending = null
+        if (t == null || result.resultCode != android.app.Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        // Android 10 : l'autorisation est donnée, il reste à effacer.
+        if (Build.VERSION.SDK_INT == 29) runCatching { context.contentResolver.delete(t.uri, null, null) }
+        vm.music.forget(t)
+        vm.message("Morceau supprimé")
+    }
+    return { t ->
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                pending = t
+                val req = MediaStore.createDeleteRequest(context.contentResolver, listOf(t.uri))
+                launcher.launch(IntentSenderRequest.Builder(req.intentSender).build())
+            } else {
+                context.contentResolver.delete(t.uri, null, null)
+                vm.music.forget(t)
+                vm.message("Morceau supprimé")
+            }
+        } catch (e: SecurityException) {
+            val recoverable = if (Build.VERSION.SDK_INT >= 29) e as? RecoverableSecurityException else null
+            if (recoverable != null) {
+                pending = t
+                launcher.launch(IntentSenderRequest.Builder(recoverable.userAction.actionIntent.intentSender).build())
+            } else vm.message("Suppression impossible : ${e.message}")
         }
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun TrackRow(t: Track, favorite: Boolean, playing: Boolean, onClick: () -> Unit, onStar: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+fun TrackRow(t: Track, favorite: Boolean, playing: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onStar: () -> Unit) {
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         AsyncImage(
             model = t.artUri, contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
@@ -187,11 +295,14 @@ private fun GroupRow(art: android.net.Uri?, icon: ImageVector, title: String, su
 /** Album, artiste, playlist ou file d'attente : la liste de ses morceaux, avec « Tout lire ». */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MusicDetailScreen(vm: MainViewModel, detail: MusicDetail, onBack: () -> Unit) {
+fun MusicDetailScreen(vm: MainViewModel, detail: MusicDetail, onBack: () -> Unit, onRemoveFromQueue: ((Int) -> Unit)? = null) {
     val favs by vm.music.favorites.collectAsState()
     val playback by vm.player.state.collectAsState()
     // Playlist Favoris : la liste suit les étoiles en direct.
-    val tracks = if (detail.title == "Favoris") detail.tracks.filter { it.key in favs } else detail.tracks
+    val library by vm.music.tracks.collectAsState()
+    val ids = library.map { it.id }.toSet()
+    val base = detail.tracks.filter { it.id in ids }
+    val tracks = if (detail.title == "Favoris") base.filter { it.key in favs } else base
     val current = if (playback.isMusic) tracks.indexOfFirst { it.id == playback.musicId } else -1
     Scaffold(
         topBar = {
@@ -199,7 +310,10 @@ fun MusicDetailScreen(vm: MainViewModel, detail: MusicDetail, onBack: () -> Unit
                 title = { Text(detail.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
                 actions = {
-                    if (tracks.isNotEmpty()) IconButton(onClick = { vm.player.playMusic(tracks, 0) }) { Icon(Icons.Filled.PlayArrow, "Tout lire") }
+                    if (tracks.isNotEmpty()) {
+                        IconButton(onClick = { vm.player.playMusic(tracks.shuffled(), 0) }) { Icon(Icons.Filled.Shuffle, "Lecture aléatoire") }
+                        IconButton(onClick = { vm.player.playMusic(tracks, 0) }) { Icon(Icons.Filled.PlayArrow, "Tout lire") }
+                    }
                 },
             )
         },
@@ -216,7 +330,7 @@ fun MusicDetailScreen(vm: MainViewModel, detail: MusicDetail, onBack: () -> Unit
                 }
             } else null
             val shownCurrent = if (playback.isMusic) current else if (detail.current >= 0) detail.current else -1
-            TrackList(vm, tracks, favs, shownCurrent, header = resume)
+            TrackList(vm, tracks, favs, shownCurrent, header = resume, onRemoveFromQueue = onRemoveFromQueue)
         }
     }
 }

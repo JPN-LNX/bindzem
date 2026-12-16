@@ -224,10 +224,19 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         return
     }
     musicDetail?.let { d ->
-        Scaffold(bottomBar = {
+        Scaffold(snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
             if (playback.active) MiniPlayer(playback, onToggle = { vm.player.togglePlay() }, onOpen = { overlay = Overlay.Player })
         }) { p ->
-            Box(Modifier.padding(p)) { MusicDetailScreen(vm, d, onBack = { musicDetail = null }) }
+            Box(Modifier.padding(p)) {
+                MusicDetailScreen(
+                    vm, d, onBack = { musicDetail = null },
+                    onRemoveFromQueue = if (d.current >= 0) { index ->
+                        vm.player.removeMusicAt(index)
+                        val (q, i) = vm.player.musicQueue()
+                        musicDetail = d.copy(tracks = q, current = i.coerceAtLeast(0))
+                    } else null,
+                )
+            }
         }
         return
     }

@@ -207,6 +207,21 @@ class PlayerController(private val context: Context, private val repo: Repositor
         return tracks to index
     }
 
+    /** Retire un morceau de la file de musique (celle qui joue, ou celle gardée). */
+    fun removeMusicAt(index: Int) {
+        val c = controller
+        if (c != null && c.currentMediaItem?.mediaId?.startsWith("m:") == true) {
+            if (index in 0 until c.mediaItemCount) c.removeMediaItem(index)
+            saveMusicQueue()
+            return
+        }
+        val (tracks, current, pos) = music.savedQueue()
+        if (index !in tracks.indices) return
+        val ids = tracks.map { it.id }.toMutableList().apply { removeAt(index) }
+        val newCurrent = if (index < current) current - 1 else current
+        music.saveQueue(ids, newCurrent.coerceAtLeast(0), if (index == current) 0 else pos)
+    }
+
     fun next() = controller?.seekToNextMediaItem()
     fun previous() = controller?.seekToPrevious()
 

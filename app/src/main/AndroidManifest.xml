@@ -10,6 +10,8 @@
     <!-- Mode Musique : lire la musique du téléphone. -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Supprimer un morceau sur Android 8 et 9 (après, Android demande confirmation à chaque fois). -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <application
         android:name=".BindZemApp"
