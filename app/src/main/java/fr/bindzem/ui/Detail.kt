@@ -190,6 +190,7 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
             TopAppBar(
                 title = { Text("") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+                actions = { if (state.isMusic) MusicTrackActions(vm, state) },
             )
         },
     ) { padding ->

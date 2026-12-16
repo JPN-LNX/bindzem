@@ -367,30 +367,28 @@ private fun FolderChoice(label: String, selected: Boolean, indent: Int = 0, onCl
     }
 }
 
-/**
- * Mini-lecteur de l'appli. Pour un morceau de musique, il ajoute l'étoile (favori)
- * et la poubelle (supprimer le morceau du téléphone).
- */
+/** Mini-lecteur de l'appli. */
 @Composable
 fun AppMiniPlayer(vm: MainViewModel, state: fr.bindzem.playback.PlaybackState, onOpen: () -> Unit) {
+    MiniPlayer(state, onToggle = { vm.player.togglePlay() }, onOpen = onOpen)
+}
+
+/** Lecteur plein écran, morceau de musique : étoile (favori) et poubelle (supprimer du téléphone). */
+@Composable
+fun MusicTrackActions(vm: MainViewModel, state: fr.bindzem.playback.PlaybackState) {
     val favs by vm.music.favorites.collectAsState()
-    val track = state.musicId?.let { vm.music.byId(it) }
+    val track = state.musicId?.let { vm.music.byId(it) } ?: return
     val delete = rememberTrackDeleter(vm)
     var confirm by remember { mutableStateOf(false) }
-    MiniPlayer(
-        state, onToggle = { vm.player.togglePlay() }, onOpen = onOpen,
-        extra = if (track == null) null else ({
-            IconButton(onClick = { vm.music.toggleFavorite(track) }) {
-                if (track.key in favs) Icon(Icons.Filled.Star, "Retirer des favoris", tint = MaterialTheme.colorScheme.primary)
-                else Icon(Icons.Outlined.StarOutline, "Mettre en favori")
-            }
-            // Depuis Android 11, le système demande lui-même confirmation.
-            IconButton(onClick = { if (Build.VERSION.SDK_INT >= 30) delete(track) else confirm = true }) {
-                Icon(Icons.Outlined.Delete, "Supprimer le morceau du téléphone")
-            }
-        }),
-    )
-    if (confirm && track != null) AlertDialog(
+    IconButton(onClick = { vm.music.toggleFavorite(track) }) {
+        if (track.key in favs) Icon(Icons.Filled.Star, "Retirer des favoris", tint = MaterialTheme.colorScheme.primary)
+        else Icon(Icons.Outlined.StarOutline, "Mettre en favori")
+    }
+    // Depuis Android 11, le système demande lui-même confirmation.
+    IconButton(onClick = { if (Build.VERSION.SDK_INT >= 30) delete(track) else confirm = true }) {
+        Icon(Icons.Outlined.Delete, "Supprimer le morceau du téléphone")
+    }
+    if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Supprimer ce morceau ?") },
         text = { Text("« ${track.title} » de ${track.artist} sera effacé du téléphone. Cette action est définitive.") },
