@@ -108,16 +108,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         say(UiMessage("Désabonné de ${feed.title}"))
     }
 
-    fun importOpml(uri: Uri) {
+    fun importSubscriptions(uri: Uri) {
         viewModelScope.launch {
             importProgress = "Import en cours…"
             try {
                 val cr = getApplication<Application>().contentResolver
                 val input = withContext(Dispatchers.IO) { cr.openInputStream(uri) } ?: throw Exception("Fichier illisible")
-                val (added, exists, errors) = input.use { s ->
-                    repo.importOpml(s) { done, total -> importProgress = "Import : $done / $total" }
+                val r = input.use { s ->
+                    repo.importSubscriptions(s) { done, total -> importProgress = "Import : $done / $total" }
                 }
-                say(UiMessage("$added ajouté(s) · $exists déjà présent(s) · $errors en erreur"))
+                val skipped = if (r.skipped > 0) " · ${r.skipped} ignoré(s) (hors YouTube)" else ""
+                say(UiMessage("${r.added} ajouté(s) · ${r.exists} déjà présent(s) · ${r.errors} en erreur$skipped"))
             } catch (e: Exception) {
                 say(UiMessage("Import impossible : ${e.message}"))
             } finally {

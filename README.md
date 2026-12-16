@@ -13,7 +13,7 @@ Chaque envoi de code sur `main` lance une compilation (onglet **Actions**). L'AP
 - **News / Audio / Vidéo** : la liste de lecture de chaque type. Balayer à droite = retirer.
 - **Feeds** : abonnements en grille de 3 colonnes, ordre alphabétique, filtres Tous / News / Audio / Vidéo. Appui sur une vignette : changer le type, activer l'audio seul (chaînes vidéo), se désabonner.
 - Ajout d'un flux par son adresse, celle d'un site (détection du flux) ou d'une chaîne YouTube ; ou en partageant un lien vers BindZem.
-- Import et export OPML (menu ⋮).
+- Import des abonnements (menu ⋮) : OPML, export JSON de NewPipe, CSV Google Takeout des abonnements YouTube. Export en OPML.
 - Lecture audio et vidéo en arrière-plan (Media3), mini-lecteur, sauts de 30 s, enchaînement automatique dans la liste.
 - Vue article (contenu du flux), favoris, partage.
 - Actualisation manuelle (tirer vers le bas ou bouton ↻). Thème clair/sombre du système, accent vert.

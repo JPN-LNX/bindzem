@@ -92,7 +92,7 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
                 }
             }
             if (shown.isEmpty()) {
-                EmptyState(if (feeds.isEmpty()) "Aucun abonnement.\nAppuie sur + pour ajouter un flux, ou importe un fichier OPML depuis le menu ⋮." else "Aucun abonnement de ce type.")
+                EmptyState(if (feeds.isEmpty()) "Aucun abonnement.\nAppuie sur + pour ajouter un flux, ou importe tes abonnements (OPML, NewPipe, YouTube) depuis le menu ⋮." else "Aucun abonnement de ce type.")
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),

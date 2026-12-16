@@ -132,7 +132,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        uri?.let { vm.importOpml(it) }
+        uri?.let { vm.importSubscriptions(it) }
     }
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
@@ -201,7 +201,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "Menu") }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(text = { Text("Importer un fichier OPML") }, onClick = {
+                            DropdownMenuItem(text = { Text("Importer des abonnements (OPML, NewPipe, YouTube)") }, onClick = {
                                 menuOpen = false
                                 importLauncher.launch(arrayOf("*/*"))
                             })

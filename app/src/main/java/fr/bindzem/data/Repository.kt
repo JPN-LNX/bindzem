@@ -9,6 +9,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayInputStream
 import java.io.InputStream
@@ -256,10 +258,55 @@ class Repository(context: Context) {
 
     suspend fun markRead(id: Long) = dao.setRead(id, true)
 
-    // ---------- OPML ----------
+    // ---------- Import des abonnements ----------
 
-    /** Lit un fichier OPML et ajoute chaque flux. Renvoie (ajoutés, déjà présents, erreurs). */
-    suspend fun importOpml(input: InputStream, onProgress: (Int, Int) -> Unit): Triple<Int, Int, Int> = withContext(Dispatchers.IO) {
+    /** Bilan d'un import. [skipped] : abonnements NewPipe hors YouTube (SoundCloud, PeerTube…), sans flux RSS. */
+    data class ImportResult(val added: Int, val exists: Int, val errors: Int, val skipped: Int)
+
+    /**
+     * Importe un fichier d'abonnements en reconnaissant son format :
+     * OPML, export JSON de NewPipe, ou CSV de Google Takeout (abonnements YouTube).
+     */
+    suspend fun importSubscriptions(input: InputStream, onProgress: (Int, Int) -> Unit): ImportResult = withContext(Dispatchers.IO) {
+        val bytes = input.readBytes()
+        val text = String(bytes, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\n', '\r', '\t')
+        var skipped = 0
+        val urls: List<String> = when {
+            text.startsWith("{") || text.startsWith("[") -> {
+                val (u, s) = parseNewPipeJson(text)
+                skipped = s
+                u
+            }
+            text.startsWith("<") -> parseOpml(ByteArrayInputStream(bytes))
+            else -> parseTakeoutCsv(text)
+        }
+        if (urls.isEmpty() && skipped == 0) throw Exception("Aucun abonnement trouvé dans ce fichier")
+        val added = AtomicInteger()
+        val exists = AtomicInteger()
+        val errors = AtomicInteger()
+        val done = AtomicInteger()
+        val unique = urls.map { normalize(it) }.distinct()
+        val sem = Semaphore(4)
+        coroutineScope {
+            unique.map { u ->
+                async {
+                    sem.withPermit {
+                        // Adresse YouTube sans identifiant de chaîne (@pseudo, /c/, /user/) : on cherche la chaîne sur la page.
+                        val discover = u.contains("youtube.com") && !u.contains("/feeds/")
+                        when (addFeed(u, discover = discover)) {
+                            is AddResult.Added -> added.incrementAndGet()
+                            is AddResult.Exists -> exists.incrementAndGet()
+                            is AddResult.Error -> errors.incrementAndGet()
+                        }
+                        onProgress(done.incrementAndGet(), unique.size)
+                    }
+                }
+            }.awaitAll()
+        }
+        ImportResult(added.get(), exists.get(), errors.get(), skipped)
+    }
+
+    private fun parseOpml(input: InputStream): List<String> {
         val urls = mutableListOf<String>()
         val p = Xml.newPullParser()
         p.setInput(input, null)
@@ -271,28 +318,31 @@ class Repository(context: Context) {
             }
             ev = p.next()
         }
-        val added = AtomicInteger()
-        val exists = AtomicInteger()
-        val errors = AtomicInteger()
-        val done = AtomicInteger()
-        val unique = urls.distinct()
-        val sem = Semaphore(4)
-        coroutineScope {
-            unique.map { u ->
-                async {
-                    sem.withPermit {
-                        when (addFeed(u, discover = false)) {
-                            is AddResult.Added -> added.incrementAndGet()
-                            is AddResult.Exists -> exists.incrementAndGet()
-                            is AddResult.Error -> errors.incrementAndGet()
-                        }
-                        onProgress(done.incrementAndGet(), unique.size)
-                    }
-                }
-            }.awaitAll()
-        }
-        Triple(added.get(), exists.get(), errors.get())
+        return urls
     }
+
+    /**
+     * Export NewPipe : {"subscriptions":[{"service_id":0,"url":"https://www.youtube.com/channel/UC…","name":"…"}]}.
+     * service_id 0 = YouTube ; les autres services n'ont pas de flux RSS et sont ignorés.
+     * Renvoie (adresses YouTube, nombre d'abonnements ignorés).
+     */
+    private fun parseNewPipeJson(text: String): Pair<List<String>, Int> {
+        val arr = if (text.startsWith("[")) JSONArray(text)
+        else JSONObject(text).optJSONArray("subscriptions") ?: throw Exception("Fichier JSON sans abonnements NewPipe")
+        val urls = mutableListOf<String>()
+        var skipped = 0
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val url = o.optString("url").trim()
+            if (url.isBlank()) continue
+            if (o.optInt("service_id", 0) == 0 && url.contains("youtube.com")) urls.add(url) else skipped++
+        }
+        return urls to skipped
+    }
+
+    /** CSV Google Takeout : « Channel Id,Channel Url,Channel Title » (en-têtes traduits selon la langue). */
+    private fun parseTakeoutCsv(text: String): List<String> =
+        Regex("(?<![\\w-])UC[\\w-]{22}(?![\\w-])").findAll(text).map { youtubeFeed(it.value) }.distinct().toList()
 
     suspend fun exportOpml(out: OutputStream) = withContext(Dispatchers.IO) {
         fun esc(s: String) = s.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
