@@ -285,14 +285,20 @@ class Repository(context: Context) {
     // ---------- Import des abonnements ----------
 
     /** Bilan d'un import. [skipped] : abonnements NewPipe hors YouTube (SoundCloud, PeerTube…), sans flux RSS. */
-    data class ImportResult(val added: Int, val exists: Int, val errors: Int, val skipped: Int)
+    data class ImportResult(
+        val added: Int, val exists: Int, val errors: Int, val skipped: Int,
+        val queued: Int = 0, val favorites: Int = 0,
+    )
 
     /**
      * Importe un fichier d'abonnements en reconnaissant son format :
-     * OPML, export JSON de NewPipe, ou CSV de Google Takeout (abonnements YouTube).
+     * OPML, export JSON de NewPipe, CSV de Google Takeout (abonnements YouTube) ou base AntennaPod (.db).
      */
     suspend fun importSubscriptions(input: InputStream, onProgress: (Int, Int) -> Unit): ImportResult = withContext(Dispatchers.IO) {
         val bytes = input.readBytes()
+        if (bytes.size > 16 && String(bytes, 0, 15, Charsets.US_ASCII) == "SQLite format 3") {
+            return@withContext importAntennaPod(bytes, onProgress)
+        }
         val text = String(bytes, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\n', '\r', '\t')
         var skipped = 0
         val urls: List<String> = when {
@@ -328,6 +334,101 @@ class Repository(context: Context) {
             }.awaitAll()
         }
         ImportResult(added.get(), exists.get(), errors.get(), skipped)
+    }
+
+    /**
+     * Base exportée par AntennaPod (Réglages > Import/Export > Exporter la base de données).
+     * Importe les abonnements, puis la liste de lecture dans son ordre avec la position de reprise,
+     * puis les favoris. Un épisode trop ancien pour être encore dans le flux est recréé à partir de la base.
+     */
+    private suspend fun importAntennaPod(bytes: ByteArray, onProgress: (Int, Int) -> Unit): ImportResult = coroutineScope {
+        val file = java.io.File(appContext.cacheDir, "antennapod-import.db")
+        file.writeBytes(bytes)
+        val db = android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY)
+        try {
+            // 1. Abonnements (les dossiers locaux d'AntennaPod n'ont pas d'adresse web : ignorés).
+            val apFeeds = mutableListOf<Pair<Long, String>>()
+            var skipped = 0
+            db.rawQuery("SELECT id, download_url FROM Feeds", null).use { c ->
+                while (c.moveToNext()) {
+                    val url = c.getString(1).orEmpty()
+                    if (url.startsWith("http")) apFeeds.add(c.getLong(0) to url) else skipped++
+                }
+            }
+            if (apFeeds.isEmpty()) throw Exception("Aucun abonnement dans cette base AntennaPod")
+            val feedMap = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+            val added = AtomicInteger()
+            val exists = AtomicInteger()
+            val errors = AtomicInteger()
+            val done = AtomicInteger()
+            val sem = Semaphore(4)
+            apFeeds.map { (apId, url) ->
+                async {
+                    sem.withPermit {
+                        when (val r = addFeed(url, discover = false)) {
+                            is AddResult.Added -> { added.incrementAndGet(); feedMap[apId] = r.feed.id }
+                            is AddResult.Exists -> { exists.incrementAndGet(); feedMap[apId] = r.feed.id }
+                            is AddResult.Error -> errors.incrementAndGet()
+                        }
+                        onProgress(done.incrementAndGet(), apFeeds.size)
+                    }
+                }
+            }.awaitAll()
+
+            // Retrouve (ou recrée) dans BindZem l'épisode d'une ligne de la requête ci-dessous.
+            fun episodeQuery(from: String) = """
+                SELECT fi.feed, fi.item_identifier, fi.title, fi.link, fi.pubDate,
+                       fm.download_url, fm.mime_type, fm.position, fm.duration
+                FROM $from x JOIN FeedItems fi ON fi.id = x.feeditem
+                LEFT JOIN FeedMedia fm ON fm.feeditem = fi.id
+                ORDER BY x.id
+            """
+            suspend fun resolve(c: android.database.Cursor): Pair<Long, Long>? {
+                val feedId = feedMap[c.getLong(0)] ?: return null
+                val title = c.getString(2) ?: return null
+                val mediaUrl = c.getString(5)
+                val guid = c.getString(1)?.takeIf { it.isNotBlank() } ?: c.getString(3) ?: mediaUrl ?: title
+                val position = if (c.isNull(7)) 0L else c.getLong(7)
+                dao.findItem(feedId, guid, mediaUrl, title)?.let { return it to position }
+                val item = Item(
+                    feedId = feedId, guid = guid, title = title, link = c.getString(3),
+                    pubDate = if (c.isNull(4)) 0L else c.getLong(4),
+                    mediaUrl = mediaUrl, mediaType = c.getString(6),
+                    durationSec = if (c.isNull(8)) 0L else c.getLong(8) / 1000,
+                    status = ItemStatus.DONE,
+                )
+                val id = dao.insertItems(listOf(item)).firstOrNull()?.takeIf { it > 0 }
+                    ?: dao.findItem(feedId, guid, mediaUrl, title) ?: return null
+                return id to position
+            }
+
+            // 2. Liste de lecture, dans l'ordre d'AntennaPod, avec la position de reprise.
+            var queued = 0
+            val base = System.currentTimeMillis()
+            db.rawQuery(episodeQuery("Queue"), null).use { c ->
+                while (c.moveToNext()) {
+                    val (id, position) = resolve(c) ?: continue
+                    dao.setStatus(id, ItemStatus.QUEUED, base + queued)
+                    if (position > 0) dao.setPosition(id, position)
+                    queued++
+                }
+            }
+
+            // 3. Favoris : gardés et téléchargés, comme dans BindZem.
+            var favorites = 0
+            val hasFavorites = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='Favorites'", null).use { it.count > 0 }
+            if (hasFavorites) db.rawQuery(episodeQuery("Favorites"), null).use { c ->
+                while (c.moveToNext()) {
+                    val (id, _) = resolve(c) ?: continue
+                    setFavorite(id, true)
+                    favorites++
+                }
+            }
+            ImportResult(added.get(), exists.get(), errors.get(), skipped, queued, favorites)
+        } finally {
+            db.close()
+            file.delete()
+        }
     }
 
     private fun parseOpml(input: InputStream): List<String> {

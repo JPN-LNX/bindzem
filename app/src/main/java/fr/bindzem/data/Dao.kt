@@ -63,6 +63,10 @@ interface BzDao {
     @Query("UPDATE items SET status = :status, queuedAt = :queuedAt WHERE id = :id")
     suspend fun setStatus(id: Long, status: String, queuedAt: Long = 0)
 
+    /** Retrouve un épisode importé d'une autre appli : même identifiant, même fichier ou même titre. */
+    @Query("SELECT id FROM items WHERE feedId = :feedId AND (guid = :guid OR (mediaUrl IS NOT NULL AND mediaUrl = :mediaUrl) OR title = :title) LIMIT 1")
+    suspend fun findItem(feedId: Long, guid: String, mediaUrl: String?, title: String): Long?
+
     @Query("UPDATE items SET content = :content WHERE id = :id")
     suspend fun setContent(id: Long, content: String)
 

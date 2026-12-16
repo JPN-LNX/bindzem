@@ -212,7 +212,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "Menu") }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(text = { Text("Importer des abonnements (OPML, NewPipe, YouTube)") }, onClick = {
+                            DropdownMenuItem(text = { Text("Importer (OPML, NewPipe, YouTube, AntennaPod)") }, onClick = {
                                 menuOpen = false
                                 importLauncher.launch(arrayOf("*/*"))
                             })

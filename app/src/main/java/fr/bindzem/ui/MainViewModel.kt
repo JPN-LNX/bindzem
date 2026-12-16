@@ -119,8 +119,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val r = input.use { s ->
                     repo.importSubscriptions(s) { done, total -> importProgress = "Import : $done / $total" }
                 }
-                val skipped = if (r.skipped > 0) " · ${r.skipped} ignoré(s) (hors YouTube)" else ""
-                say(UiMessage("${r.added} ajouté(s) · ${r.exists} déjà présent(s) · ${r.errors} en erreur$skipped"))
+                val skipped = if (r.skipped > 0) " · ${r.skipped} ignoré(s) (sans flux RSS)" else ""
+                val queue = if (r.queued > 0 || r.favorites > 0) " · ${r.queued} en liste de lecture · ${r.favorites} favori(s)" else ""
+                say(UiMessage("${r.added} ajouté(s) · ${r.exists} déjà présent(s) · ${r.errors} en erreur$skipped$queue"))
             } catch (e: Exception) {
                 say(UiMessage("Import impossible : ${e.message}"))
             } finally {
