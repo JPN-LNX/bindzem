@@ -1,5 +1,6 @@
 package fr.bindzem.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -40,6 +41,8 @@ data class Feed(
     /** Chaînes YouTube : lire le son seul, comme un podcast. */
     val audioOnly: Boolean = false,
     val lastRefresh: Long = 0,
+    /** Flux d'actu : toujours charger l'article complet depuis le site (comme Feeder). */
+    @ColumnInfo(defaultValue = "0") val fullText: Boolean = false,
 )
 
 @Entity(
@@ -90,6 +93,7 @@ data class ItemWithFeed(
     val feedImage: String?,
     val feedType: String,
     val audioOnly: Boolean,
+    val fullText: Boolean = false,
 ) {
     /** Type effectif : une vidéo YouTube en audio seul se range avec l'audio. */
     val listType: String get() = if (feedType == FeedType.VIDEO && audioOnly) FeedType.AUDIO else feedType

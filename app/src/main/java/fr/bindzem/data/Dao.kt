@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 private const val SELECT_WITH_FEED = """
     SELECT i.id, i.feedId, i.title, i.link, i.content, i.pubDate, i.mediaUrl, i.mediaType, i.youtubeId,
            i.imageUrl, i.status, i.queuedAt, i.read, i.favorite, i.positionMs, i.localPath,
-           f.title AS feedTitle, f.imageUrl AS feedImage, f.type AS feedType, f.audioOnly AS audioOnly
+           f.title AS feedTitle, f.imageUrl AS feedImage, f.type AS feedType, f.audioOnly AS audioOnly, f.fullText AS fullText
     FROM items i JOIN feeds f ON f.id = i.feedId
 """
 

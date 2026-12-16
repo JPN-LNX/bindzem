@@ -236,6 +236,20 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
                         Switch(checked = feed.audioOnly, onCheckedChange = { vm.setAudioOnly(feed, it) })
                     }
                 }
+                if (feed.type == FeedType.NEWS) {
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Article complet")
+                            Text(
+                                "Toujours charger l'article depuis le site, même si le flux en donne un long extrait",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = feed.fullText, onCheckedChange = { vm.setFullText(feed, it) })
+                    }
+                }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Text(feed.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }

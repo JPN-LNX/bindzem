@@ -85,7 +85,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun item(id: Long): ItemWithFeed? = repo.dao.itemWithFeed(id)
     fun feedItems(feedId: Long) = repo.dao.feedItems(feedId)
-    suspend fun fullArticle(item: ItemWithFeed): String? = repo.fullArticle(item)
+    suspend fun fullArticle(item: ItemWithFeed, force: Boolean = false): String? = repo.fullArticle(item, force)
 
     fun addFeed(url: String, onResult: (String?) -> Unit) {
         viewModelScope.launch {
@@ -105,6 +105,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setFeedType(feed: Feed, type: String) = viewModelScope.launch { repo.setFeedType(feed, type) }
     fun setAudioOnly(feed: Feed, value: Boolean) = viewModelScope.launch { repo.setAudioOnly(feed, value) }
+    fun setFullText(feed: Feed, value: Boolean) = viewModelScope.launch { repo.setFullText(feed, value) }
     fun deleteFeed(feed: Feed) = viewModelScope.launch {
         repo.deleteFeed(feed)
         say(UiMessage("Désabonné de ${feed.title}"))

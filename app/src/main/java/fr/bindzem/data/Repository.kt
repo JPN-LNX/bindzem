@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import net.dankito.readability4j.extended.Readability4JExtended
 import org.json.JSONArray
+import org.jsoup.Jsoup
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayInputStream
@@ -33,7 +34,7 @@ class Repository(context: Context) {
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 15_000
             conn.readTimeout = 20_000
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) BindZem/0.1")
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
             conn.setRequestProperty("Accept-Language", "fr-FR,fr;q=0.9")
             if (current.contains("youtube.com")) conn.setRequestProperty("Cookie", "SOCS=CAI; CONSENT=YES+1")
             try {
@@ -216,6 +217,7 @@ class Repository(context: Context) {
 
     suspend fun setFeedType(feed: Feed, type: String) = dao.updateFeed(feed.copy(type = type, typeLocked = true))
     suspend fun setAudioOnly(feed: Feed, audioOnly: Boolean) = dao.updateFeed(feed.copy(audioOnly = audioOnly))
+    suspend fun setFullText(feed: Feed, fullText: Boolean) = dao.updateFeed(feed.copy(fullText = fullText))
     suspend fun deleteFeed(feed: Feed) = dao.deleteFeed(feed.id)
 
     // ---------- Éléments ----------
@@ -264,21 +266,28 @@ class Repository(context: Context) {
      * et on en extrait le texte principal (Readability), gardé ensuite dans la base.
      * Renvoie le contenu à afficher, ou null si la page n'a pas pu être lue.
      */
-    suspend fun fullArticle(item: ItemWithFeed): String? = withContext(Dispatchers.IO) {
+    suspend fun fullArticle(item: ItemWithFeed, force: Boolean = false): String? = withContext(Dispatchers.IO) {
         val current = item.content.orEmpty()
         val link = item.link ?: return@withContext null
-        if (plainLength(current) >= 1500) return@withContext null
+        // Déjà chargé une fois : le contenu gardé est l'article complet.
+        if (!force && fullTextDone.contains(item.id)) return@withContext null
+        if (!force && !item.fullText && plainLength(current) >= 1500) return@withContext null
         try {
             val (finalUrl, bytes) = fetch(link)
-            val article = Readability4JExtended(finalUrl, String(bytes, Charsets.UTF_8)).parse()
+            // Jsoup lit l'encodage annoncé par la page (utf-8, iso-8859-1…).
+            val doc = Jsoup.parse(ByteArrayInputStream(bytes), null, finalUrl)
+            val article = Readability4JExtended(finalUrl, doc).parse()
             val html = article.content ?: return@withContext null
+            fullTextDone.add(item.id)
             if (plainLength(html) <= plainLength(current)) return@withContext null
             dao.setContent(item.id, html)
             html
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             null
         }
     }
+
+    private val fullTextDone = java.util.Collections.synchronizedSet(mutableSetOf<Long>())
 
     private fun plainLength(html: String) = html.replace(Regex("<[^>]*>"), "").replace(Regex("\\s+"), " ").trim().length
 
@@ -301,13 +310,14 @@ class Repository(context: Context) {
         }
         val text = String(bytes, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\n', '\r', '\t')
         var skipped = 0
+        val fullTextUrls = mutableSetOf<String>()
         val urls: List<String> = when {
             text.startsWith("{") || text.startsWith("[") -> {
                 val (u, s) = parseNewPipeJson(text)
                 skipped = s
                 u
             }
-            text.startsWith("<") -> parseOpml(ByteArrayInputStream(bytes))
+            text.startsWith("<") -> parseOpml(ByteArrayInputStream(bytes), fullTextUrls)
             else -> parseTakeoutCsv(text)
         }
         if (urls.isEmpty() && skipped == 0) throw Exception("Aucun abonnement trouvé dans ce fichier")
@@ -321,13 +331,16 @@ class Repository(context: Context) {
             unique.map { u ->
                 async {
                     sem.withPermit {
-                        // Adresse YouTube sans identifiant de chaîne (@pseudo, /c/, /user/) : on cherche la chaîne sur la page.
-                        val discover = u.contains("youtube.com") && !u.contains("/feeds/")
-                        when (addFeed(u, discover = discover)) {
+                        // Adresse de site (blog, @pseudo YouTube…) au lieu d'un flux : on cherche le flux sur la page.
+                        val r = addFeed(u, discover = true)
+                        when (r) {
                             is AddResult.Added -> added.incrementAndGet()
                             is AddResult.Exists -> exists.incrementAndGet()
                             is AddResult.Error -> errors.incrementAndGet()
                         }
+                        // Feeder : « texte intégral par défaut » devient l'option « article complet ».
+                        val feed = (r as? AddResult.Added)?.feed ?: (r as? AddResult.Exists)?.feed
+                        if (feed != null && u in fullTextUrls) dao.feed(feed.id)?.let { dao.updateFeed(it.copy(fullText = true)) }
                         onProgress(done.incrementAndGet(), unique.size)
                     }
                 }
@@ -431,7 +444,7 @@ class Repository(context: Context) {
         }
     }
 
-    private fun parseOpml(input: InputStream): List<String> {
+    private fun parseOpml(input: InputStream, fullTextUrls: MutableSet<String>): List<String> {
         val urls = mutableListOf<String>()
         val p = Xml.newPullParser()
         p.setInput(input, null)
@@ -439,7 +452,14 @@ class Repository(context: Context) {
         while (ev != XmlPullParser.END_DOCUMENT) {
             if (ev == XmlPullParser.START_TAG && p.name.equals("outline", true)) {
                 val u = p.getAttributeValue(null, "xmlUrl") ?: p.getAttributeValue(null, "xmlurl")
-                if (!u.isNullOrBlank()) urls.add(u.trim())
+                if (!u.isNullOrBlank()) {
+                    urls.add(u.trim())
+                    val full = (0 until p.attributeCount).any {
+                        (p.getAttributeName(it).endsWith("fullTextByDefault") || p.getAttributeName(it) == "fullText") &&
+                            p.getAttributeValue(it) == "true"
+                    }
+                    if (full) fullTextUrls.add(normalize(u.trim()))
+                }
             }
             ev = p.next()
         }
@@ -476,7 +496,9 @@ class Repository(context: Context) {
         for (f in dao.allFeeds().sortedBy { it.title.lowercase() }) {
             sb.append("  <outline type=\"rss\" text=\"${esc(f.title)}\" title=\"${esc(f.title)}\" xmlUrl=\"${esc(f.url)}\"")
             f.siteUrl?.let { sb.append(" htmlUrl=\"${esc(it)}\"") }
-            sb.append(" category=\"${f.type}\"/>\n")
+            sb.append(" category=\"${f.type}\"")
+            if (f.fullText) sb.append(" fullText=\"true\"")
+            sb.append("/>\n")
         }
         sb.append("</body>\n</opml>\n")
         out.write(sb.toString().toByteArray())

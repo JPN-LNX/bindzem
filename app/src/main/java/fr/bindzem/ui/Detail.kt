@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay30
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarOutline
@@ -107,6 +108,16 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
                 actions = {
                     item?.let { it ->
+                        // Recharger l'article complet depuis le site, quand le flux n'en donne qu'une partie.
+                        if (it.link != null) IconButton(enabled = !loadingFull, onClick = {
+                            scope.launch {
+                                loadingFull = true
+                                val full = vm.fullArticle(it, force = true)
+                                loadingFull = false
+                                if (full != null) fullContent = full
+                                else android.widget.Toast.makeText(context, "Pas d'article plus complet sur le site", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }) { Icon(Icons.Outlined.Article, "Charger l'article complet") }
                         IconButton(onClick = { scope.launch { vm.toggleFavorite(it).join(); reload++ } }) {
                             Icon(if (it.favorite) Icons.Outlined.Star else Icons.Outlined.StarOutline, "Favori")
                         }
