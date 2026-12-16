@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Trois arcs de flux RSS réunis par un point : les trois sources dans une seule appli -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M40,68m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M34,50 A18,18 0,0 1,58 74" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFA5D6A7"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M34,38 A30,30 0,0 1,70 74" />
+</vector>

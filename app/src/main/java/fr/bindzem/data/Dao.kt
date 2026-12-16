@@ -1,0 +1,75 @@
+package fr.bindzem.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+private const val SELECT_WITH_FEED = """
+    SELECT i.id, i.feedId, i.title, i.link, i.content, i.pubDate, i.mediaUrl, i.mediaType, i.youtubeId,
+           i.imageUrl, i.status, i.queuedAt, i.read, i.favorite, i.positionMs, i.localPath,
+           f.title AS feedTitle, f.imageUrl AS feedImage, f.type AS feedType, f.audioOnly AS audioOnly
+    FROM items i JOIN feeds f ON f.id = i.feedId
+"""
+
+@Dao
+interface BzDao {
+    // Flux
+    @Query("SELECT * FROM feeds ORDER BY title COLLATE NOCASE")
+    fun feeds(): Flow<List<Feed>>
+
+    @Query("SELECT * FROM feeds")
+    suspend fun allFeeds(): List<Feed>
+
+    @Query("SELECT * FROM feeds WHERE id = :id")
+    suspend fun feed(id: Long): Feed?
+
+    @Query("SELECT * FROM feeds WHERE url = :url")
+    suspend fun feedByUrl(url: String): Feed?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertFeed(feed: Feed): Long
+
+    @Update
+    suspend fun updateFeed(feed: Feed)
+
+    @Query("DELETE FROM feeds WHERE id = :id")
+    suspend fun deleteFeed(id: Long)
+
+    // Éléments
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertItems(items: List<Item>): List<Long>
+
+    @Query("SELECT COUNT(*) FROM items WHERE feedId = :feedId")
+    suspend fun itemCount(feedId: Long): Int
+
+    @Query("$SELECT_WITH_FEED WHERE i.status = 'NEW' ORDER BY i.pubDate DESC")
+    fun newItems(): Flow<List<ItemWithFeed>>
+
+    @Query("$SELECT_WITH_FEED WHERE i.status = 'QUEUED' ORDER BY i.queuedAt ASC")
+    fun queuedItems(): Flow<List<ItemWithFeed>>
+
+    @Query("$SELECT_WITH_FEED WHERE i.id = :id")
+    suspend fun itemWithFeed(id: Long): ItemWithFeed?
+
+    @Query("$SELECT_WITH_FEED WHERE i.id IN (:ids)")
+    suspend fun itemsWithFeed(ids: List<Long>): List<ItemWithFeed>
+
+    @Query("UPDATE items SET status = :status, queuedAt = :queuedAt WHERE id = :id")
+    suspend fun setStatus(id: Long, status: String, queuedAt: Long = 0)
+
+    @Query("UPDATE items SET read = :read WHERE id = :id")
+    suspend fun setRead(id: Long, read: Boolean)
+
+    @Query("UPDATE items SET favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorite: Boolean)
+
+    @Query("UPDATE items SET positionMs = :pos WHERE id = :id")
+    suspend fun setPosition(id: Long, pos: Long)
+
+    /** Premier rafraîchissement d'un flux : seuls les plus récents vont dans les nouveautés. */
+    @Query("UPDATE items SET status = 'DONE' WHERE feedId = :feedId AND status = 'NEW' AND id NOT IN (SELECT id FROM items WHERE feedId = :feedId ORDER BY pubDate DESC LIMIT :keep)")
+    suspend fun trimNewOnFirstLoad(feedId: Long, keep: Int)
+}

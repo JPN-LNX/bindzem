@@ -1,0 +1,142 @@
+package fr.bindzem.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import fr.bindzem.BindZemApp
+import fr.bindzem.data.Feed
+import fr.bindzem.data.ItemStatus
+import fr.bindzem.data.ItemWithFeed
+import fr.bindzem.data.Repository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Message affiché en bas de l'écran, avec une action facultative (ex. « Annuler »). */
+data class UiMessage(val text: String, val actionLabel: String? = null, val action: (() -> Unit)? = null)
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val bz = app as BindZemApp
+    val repo: Repository = bz.repo
+    val player = bz.player
+
+    val newItems = repo.dao.newItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val queued = repo.dao.queuedItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val feeds = repo.dao.feeds().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    var refreshing by mutableStateOf(false)
+        private set
+    var importProgress by mutableStateOf<String?>(null)
+        private set
+
+    private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 8)
+    val messages: SharedFlow<UiMessage> = _messages
+
+    private fun say(msg: UiMessage) {
+        _messages.tryEmit(msg)
+    }
+
+    fun refresh() {
+        if (refreshing) return
+        refreshing = true
+        viewModelScope.launch {
+            val (count, errors) = repo.refreshAll()
+            refreshing = false
+            val text = when {
+                errors.isNotEmpty() -> "$count nouveauté(s) · ${errors.size} flux en erreur"
+                count == 0 -> "Rien de neuf"
+                else -> "$count nouveauté(s)"
+            }
+            say(UiMessage(text))
+        }
+    }
+
+    /** Retire un élément (des nouveautés ou d'une liste de lecture), avec possibilité d'annuler. */
+    fun remove(item: ItemWithFeed) {
+        viewModelScope.launch {
+            repo.dismiss(item.id)
+            say(UiMessage("Élément retiré", "Annuler") {
+                viewModelScope.launch { repo.restore(item.id, item.status, item.queuedAt) }
+            })
+        }
+    }
+
+    /** Envoie un élément des nouveautés dans la liste de lecture de son type. */
+    fun queue(item: ItemWithFeed) {
+        viewModelScope.launch {
+            repo.queue(item.id)
+            val list = fr.bindzem.data.FeedType.label(item.listType)
+            say(UiMessage("Ajouté à la liste $list", "Annuler") {
+                viewModelScope.launch { repo.restore(item.id, ItemStatus.NEW) }
+            })
+        }
+    }
+
+    fun markRead(item: ItemWithFeed) = viewModelScope.launch { repo.markRead(item.id) }
+    fun toggleFavorite(item: ItemWithFeed) = viewModelScope.launch { repo.setFavorite(item.id, !item.favorite) }
+
+    suspend fun item(id: Long): ItemWithFeed? = repo.dao.itemWithFeed(id)
+
+    fun addFeed(url: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            when (val r = repo.addFeed(url)) {
+                is Repository.AddResult.Added -> {
+                    onResult(null)
+                    say(UiMessage("Abonné à ${r.feed.title}"))
+                }
+                is Repository.AddResult.Exists -> {
+                    onResult(null)
+                    say(UiMessage("Déjà abonné à ${r.feed.title}"))
+                }
+                is Repository.AddResult.Error -> onResult(r.message)
+            }
+        }
+    }
+
+    fun setFeedType(feed: Feed, type: String) = viewModelScope.launch { repo.setFeedType(feed, type) }
+    fun setAudioOnly(feed: Feed, value: Boolean) = viewModelScope.launch { repo.setAudioOnly(feed, value) }
+    fun deleteFeed(feed: Feed) = viewModelScope.launch {
+        repo.deleteFeed(feed)
+        say(UiMessage("Désabonné de ${feed.title}"))
+    }
+
+    fun importOpml(uri: Uri) {
+        viewModelScope.launch {
+            importProgress = "Import en cours…"
+            try {
+                val cr = getApplication<Application>().contentResolver
+                val input = withContext(Dispatchers.IO) { cr.openInputStream(uri) } ?: throw Exception("Fichier illisible")
+                val (added, exists, errors) = input.use { s ->
+                    repo.importOpml(s) { done, total -> importProgress = "Import : $done / $total" }
+                }
+                say(UiMessage("$added ajouté(s) · $exists déjà présent(s) · $errors en erreur"))
+            } catch (e: Exception) {
+                say(UiMessage("Import impossible : ${e.message}"))
+            } finally {
+                importProgress = null
+            }
+        }
+    }
+
+    fun exportOpml(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val cr = getApplication<Application>().contentResolver
+                withContext(Dispatchers.IO) { cr.openOutputStream(uri) }?.use { repo.exportOpml(it) }
+                say(UiMessage("Abonnements exportés"))
+            } catch (e: Exception) {
+                say(UiMessage("Export impossible : ${e.message}"))
+            }
+        }
+    }
+
+    fun message(text: String) = say(UiMessage(text))
+}

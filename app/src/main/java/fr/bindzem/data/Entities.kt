@@ -1,0 +1,96 @@
+package fr.bindzem.data
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/** Type d'un abonnement : toute l'appli s'organise autour de ces trois types. */
+object FeedType {
+    const val NEWS = "NEWS"
+    const val AUDIO = "AUDIO"
+    const val VIDEO = "VIDEO"
+    val all = listOf(NEWS, AUDIO, VIDEO)
+
+    fun label(type: String) = when (type) {
+        NEWS -> "News"
+        AUDIO -> "Audio"
+        VIDEO -> "Vidéo"
+        else -> type
+    }
+}
+
+/** Où se trouve un élément : dans les nouveautés de l'Accueil, dans une liste de lecture, ou retiré. */
+object ItemStatus {
+    const val NEW = "NEW"
+    const val QUEUED = "QUEUED"
+    const val DONE = "DONE"
+}
+
+@Entity(tableName = "feeds", indices = [Index(value = ["url"], unique = true)])
+data class Feed(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val url: String,
+    val title: String,
+    val siteUrl: String? = null,
+    val imageUrl: String? = null,
+    val type: String = FeedType.NEWS,
+    /** Type choisi à la main : la détection automatique ne le change plus. */
+    val typeLocked: Boolean = false,
+    /** Chaînes YouTube : lire le son seul, comme un podcast. */
+    val audioOnly: Boolean = false,
+    val lastRefresh: Long = 0,
+)
+
+@Entity(
+    tableName = "items",
+    foreignKeys = [ForeignKey(entity = Feed::class, parentColumns = ["id"], childColumns = ["feedId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["feedId", "guid"], unique = true), Index("status")],
+)
+data class Item(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val feedId: Long,
+    val guid: String,
+    val title: String,
+    val link: String? = null,
+    val content: String? = null,
+    val pubDate: Long = 0,
+    val mediaUrl: String? = null,
+    val mediaType: String? = null,
+    val youtubeId: String? = null,
+    val imageUrl: String? = null,
+    val durationSec: Long = 0,
+    val status: String = ItemStatus.NEW,
+    val queuedAt: Long = 0,
+    val read: Boolean = false,
+    val favorite: Boolean = false,
+    val positionMs: Long = 0,
+    val localPath: String? = null,
+)
+
+/** Élément avec les infos de son flux, pour l'affichage. */
+data class ItemWithFeed(
+    val id: Long,
+    val feedId: Long,
+    val title: String,
+    val link: String?,
+    val content: String?,
+    val pubDate: Long,
+    val mediaUrl: String?,
+    val mediaType: String?,
+    val youtubeId: String?,
+    val imageUrl: String?,
+    val status: String,
+    val queuedAt: Long,
+    val read: Boolean,
+    val favorite: Boolean,
+    val positionMs: Long,
+    val localPath: String?,
+    val feedTitle: String,
+    val feedImage: String?,
+    val feedType: String,
+    val audioOnly: Boolean,
+) {
+    /** Type effectif : une vidéo YouTube en audio seul se range avec l'audio. */
+    val listType: String get() = if (feedType == FeedType.VIDEO && audioOnly) FeedType.AUDIO else feedType
+}

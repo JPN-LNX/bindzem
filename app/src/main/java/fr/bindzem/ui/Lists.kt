@@ -1,0 +1,196 @@
+package fr.bindzem.ui
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Newspaper
+import androidx.compose.material.icons.outlined.PlaylistAdd
+import androidx.compose.material.icons.outlined.SmartDisplay
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import fr.bindzem.data.FeedType
+import fr.bindzem.data.ItemWithFeed
+
+fun typeIcon(type: String): ImageVector = when (type) {
+    FeedType.AUDIO -> Icons.Outlined.Headphones
+    FeedType.VIDEO -> Icons.Outlined.SmartDisplay
+    else -> Icons.Outlined.Newspaper
+}
+
+/** Accueil : toutes les nouveautés, tous flux confondus. Droite = retirer, gauche = liste de lecture. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
+    val items by vm.newItems.collectAsState()
+    PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
+        if (items.isEmpty()) {
+            EmptyState("Aucune nouveauté.\nTire vers le bas pour actualiser, ou ajoute des flux dans l'onglet Feeds.")
+        } else {
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(items, key = { it.id }) { item ->
+                    SwipeRow(
+                        onRight = { vm.remove(item) },
+                        onLeft = { vm.queue(item) },
+                    ) { ItemRow(item, onClick = { onOpen(item, listOf(item)) }) }
+                    HorizontalDivider()
+                }
+            }
+        }
+    }
+}
+
+/** Liste de lecture d'un type (News, Audio ou Vidéo). Droite = retirer. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
+    val all by vm.queued.collectAsState()
+    val items = all.filter { it.listType == type }
+    PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
+        if (items.isEmpty()) {
+            EmptyState("Liste de lecture ${FeedType.label(type)} vide.\nSur l'Accueil, balaie un élément vers la gauche pour l'ajouter ici.")
+        } else {
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(items, key = { it.id }) { item ->
+                    SwipeRow(onRight = { vm.remove(item) }, onLeft = null) {
+                        ItemRow(item, onClick = { onOpen(item, items) })
+                    }
+                    HorizontalDivider()
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeRow(onRight: () -> Unit, onLeft: (() -> Unit)?, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
+        when (value) {
+            SwipeToDismissBoxValue.StartToEnd -> {
+                onRight(); true
+            }
+            SwipeToDismissBoxValue.EndToStart -> {
+                if (onLeft != null) {
+                    onLeft(); true
+                } else false
+            }
+            SwipeToDismissBoxValue.Settled -> false
+        }
+    })
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = true,
+        enableDismissFromEndToStart = onLeft != null,
+        backgroundContent = {
+            val toRight = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+            val bg = if (toRight) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer
+            val fg = if (toRight) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer
+            Box(
+                Modifier.fillMaxSize().background(bg).padding(horizontal = 24.dp),
+                contentAlignment = if (toRight) Alignment.CenterStart else Alignment.CenterEnd,
+            ) {
+                Icon(
+                    if (toRight) Icons.Outlined.Delete else Icons.Outlined.PlaylistAdd,
+                    contentDescription = if (toRight) "Retirer" else "Ajouter à la liste de lecture",
+                    tint = fg,
+                )
+            }
+        },
+    ) {
+        Box(Modifier.background(MaterialTheme.colorScheme.surface)) { content() }
+    }
+}
+
+@Composable
+fun ItemRow(item: ItemWithFeed, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = item.imageUrl ?: item.feedImage,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(typeIcon(item.listType), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    item.feedTitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (item.favorite) Icon(Icons.Outlined.Star, "Favori", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+            Text(
+                item.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (item.read) FontWeight.Normal else FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                DateUtils.getRelativeTimeSpanString(item.pubDate).toString(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+fun EmptyState(text: String) {
+    // Colonne défilable pour que le geste « tirer pour actualiser » marche aussi sur une liste vide.
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Text(
+                text,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(32.dp),
+            )
+        }
+    }
+}
