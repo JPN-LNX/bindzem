@@ -240,6 +240,13 @@ class PlayerController(private val context: Context, private val repo: Repositor
         music.saveQueue(ids, newCurrent.coerceAtLeast(0), if (index == current) 0 else pos)
     }
 
+    /** Retire l'élément des flux en cours du lecteur : la lecture passe au suivant, ou s'arrête. */
+    fun dropCurrentFeedItem(id: Long) {
+        val c = controller ?: return
+        for (i in c.mediaItemCount - 1 downTo 0) if (c.getMediaItemAt(i).mediaId == id.toString()) c.removeMediaItem(i)
+        if (c.mediaItemCount == 0) c.stop()
+    }
+
     fun next() = controller?.seekToNextMediaItem()
     fun previous() = controller?.seekToPrevious()
 

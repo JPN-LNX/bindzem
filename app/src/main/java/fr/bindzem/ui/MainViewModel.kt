@@ -64,6 +64,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Retire un élément (des nouveautés ou d'une liste de lecture), avec possibilité d'annuler. */
+    /** Supprimer un épisode : il quitte sa liste et le lecteur, et son fichier téléchargé est effacé. */
+    fun deleteEpisode(item: ItemWithFeed) = viewModelScope.launch {
+        player.dropCurrentFeedItem(item.id)
+        repo.dismiss(item.id)
+        if (item.favorite || item.localPath != null) repo.setFavorite(item.id, false)
+        say(UiMessage("Épisode supprimé"))
+    }
+    fun deleteCurrentEpisode(item: ItemWithFeed) = deleteEpisode(item)
+
     fun reorder(ordered: List<ItemWithFeed>) = viewModelScope.launch { repo.reorderQueue(ordered) }
 
     fun remove(item: ItemWithFeed) {

@@ -59,7 +59,9 @@ fun FeedEpisodesScreen(
             LazyColumn(Modifier.padding(padding).fillMaxSize()) {
                 items(items, key = { "${it.id}-${it.status}" }) { item ->
                     SwipeRow(onRight = null, onLeft = if (item.status == "QUEUED") null else ({ vm.queue(item) })) {
-                        ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true)
+                        EpisodeWithMenu(vm, item) { openMenu ->
+                            ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, onLongClick = openMenu)
+                        }
                     }
                     HorizontalDivider()
                 }

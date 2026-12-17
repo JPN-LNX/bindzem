@@ -197,12 +197,10 @@ fun AddFeedDialog(vm: MainViewModel, prefill: String, onClose: () -> Unit) {
 fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Se désabonner ?") },
-            text = { Text("« ${feed.title} » et tous ses éléments seront retirés de l'appli.") },
-            confirmButton = { TextButton(onClick = { vm.deleteFeed(feed); onClose() }) { Text("Se désabonner") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
+        ConfirmDelete(
+            "Désabonnement de « ${feed.title} » : l'abonnement et tous ses éléments seront retirés de l'appli.",
+            onYes = { vm.deleteFeed(feed); onClose() },
+            onDismiss = { confirmDelete = false },
         )
         return
     }

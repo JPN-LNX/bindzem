@@ -140,11 +140,8 @@ class MusicLibrary(context: Context) {
         _favorites.value = s
     }
 
-    /** Morceaux ajoutés depuis 3 mois, du plus récent au plus ancien. */
-    fun recent(list: List<Track>): List<Track> {
-        val limit = System.currentTimeMillis() / 1000 - 92L * 24 * 3600
-        return list.filter { it.dateAdded >= limit }.sortedByDescending { it.dateAdded }
-    }
+    /** Les 100 derniers morceaux ajoutés au dossier, du plus récent au plus ancien. */
+    fun recent(list: List<Track>): List<Track> = list.sortedByDescending { it.dateAdded }.take(100)
 
     fun favoriteTracks(list: List<Track>, favs: Set<String>) = list.filter { it.key in favs }
 

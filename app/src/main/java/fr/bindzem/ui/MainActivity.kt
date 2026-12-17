@@ -3,7 +3,6 @@ package fr.bindzem.ui
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 
 import android.Manifest
 import android.content.Intent
@@ -228,14 +227,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
             if (playback.active) AppMiniPlayer(vm, playback, onOpen = { overlay = Overlay.Player })
         }) { p ->
             Box(Modifier.padding(p)) {
-                MusicDetailScreen(
-                    vm, d, onBack = { musicDetail = null },
-                    onRemoveFromQueue = if (d.current >= 0) { index ->
-                        vm.player.removeMusicAt(index)
-                        val (q, i) = vm.player.musicQueue()
-                        musicDetail = d.copy(tracks = q, current = i.coerceAtLeast(0))
-                    } else null,
-                )
+                MusicDetailScreen(vm, d, onBack = { musicDetail = null })
             }
         }
         return
@@ -253,10 +245,6 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                 },
                 actions = {
                     if (musicMode) {
-                        IconButton(onClick = {
-                            val (q, index) = vm.player.musicQueue()
-                            musicDetail = MusicDetail("File d'attente", q, current = index.coerceAtLeast(0))
-                        }) { Icon(Icons.AutoMirrored.Outlined.QueueMusic, "File d'attente") }
                         Box {
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "Menu") }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {

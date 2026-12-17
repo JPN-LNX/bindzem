@@ -190,7 +190,6 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
             TopAppBar(
                 title = { Text("") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
-                actions = { if (state.isMusic) MusicTrackActions(vm, state) },
             )
         },
     ) { padding ->
@@ -240,6 +239,9 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
                     Icon(Icons.Filled.Forward30, "Avancer de 30 s", Modifier.size(36.dp))
                 }
             }
+            // Étoile en bas à gauche, poubelle en bas à droite.
+            Spacer(Modifier.height(24.dp))
+            PlayerActions(vm, state)
             if (state.canShowVideo) {
                 Spacer(Modifier.height(16.dp))
                 OutlinedButton(onClick = onShowVideo) {
@@ -268,7 +270,8 @@ fun VideoScreen(vm: MainViewModel, onBack: () -> Unit) {
     val player = vm.player.player
     var view by remember { mutableStateOf<PlayerView?>(null) }
     DisposableEffect(Unit) { onDispose { view?.player = null } }
-    Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+    Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+    Box(Modifier.fillMaxWidth().weight(1f)) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -286,5 +289,8 @@ fun VideoScreen(vm: MainViewModel, onBack: () -> Unit) {
         IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Color.White)
         }
+    }
+    // Sous la vidéo : étoile à gauche, poubelle à droite.
+    Box(Modifier.padding(horizontal = 8.dp)) { PlayerActions(vm, state, tint = Color.White) }
     }
 }

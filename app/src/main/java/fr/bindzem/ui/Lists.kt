@@ -14,6 +14,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,7 +85,9 @@ fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> 
                         onRight = { vm.remove(item) },
                         onLeft = { vm.queue(item) },
                     ) { // Accueil : pas d'ouverture au toucher, on trie seulement en glissant.
-                        ItemRow(item, onClick = null, onStar = { vm.toggleFavorite(item) }, fullTitles = true) }
+                        EpisodeWithMenu(vm, item) { openMenu ->
+                            ItemRow(item, onClick = null, onStar = { vm.toggleFavorite(item) }, fullTitles = true, onLongClick = openMenu)
+                        } }
                     HorizontalDivider()
                 }
             }
@@ -101,10 +104,14 @@ fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<Ite
     // Copie locale pendant le déplacement, enregistrée au lâcher.
     var items by remember { mutableStateOf(fromDb) }
     var dragging by remember { mutableStateOf(false) }
+    // Appui long sans déplacement : menu (Supprimer) au lieu de réordonner.
+    var moved by remember { mutableStateOf(false) }
+    var menuFor by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(fromDb) { if (!dragging) items = fromDb }
     val listState = rememberLazyListState()
     val haptic = LocalHapticFeedback.current
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        moved = true
         items = items.toMutableList().apply { add(to.index, removeAt(from.index)) }
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
@@ -121,17 +128,20 @@ fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<Ite
                             modifier = Modifier.longPressDraggableHandle(
                                 onDragStarted = {
                                     dragging = true
+                                    moved = false
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 },
                                 onDragStopped = {
                                     dragging = false
-                                    vm.reorder(items)
+                                    if (moved) vm.reorder(items) else menuFor = item.id
                                 },
                             ),
                         ) {
                             Column {
                                 SwipeRow(onRight = { vm.remove(item) }, onLeft = null) {
-                                    ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) })
+                                    EpisodeWithMenu(vm, item, expanded = menuFor == item.id, onExpandedChange = { menuFor = if (it) item.id else null }) { _ ->
+                                        ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) })
+                                    }
                                 }
                                 HorizontalDivider()
                             }
@@ -187,9 +197,12 @@ fun SwipeRow(onRight: (() -> Unit)?, onLeft: (() -> Unit)?, content: @Composable
 
 @Composable
 /** [fullTitles] : titres affichés en entier, sans coupure (Accueil). */
-fun ItemRow(item: ItemWithFeed, onClick: (() -> Unit)?, onStar: () -> Unit, fullTitles: Boolean = false) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun ItemRow(item: ItemWithFeed, onClick: (() -> Unit)?, onStar: () -> Unit, fullTitles: Boolean = false, onLongClick: (() -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().then(
+            if (onClick != null || onLongClick != null) Modifier.combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick) else Modifier
+        ).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
@@ -247,4 +260,35 @@ fun EmptyState(text: String) {
             )
         }
     }
+}
+
+/**
+ * Épisode avec son menu d'appui long : « Supprimer », après l'avertissement « Supprimer ? Oui / Non ».
+ * [content] reçoit l'action qui ouvre le menu.
+ */
+@Composable
+fun EpisodeWithMenu(
+    vm: MainViewModel, item: ItemWithFeed,
+    expanded: Boolean? = null, onExpandedChange: ((Boolean) -> Unit)? = null,
+    content: @Composable (openMenu: () -> Unit) -> Unit,
+) {
+    var ownExpanded by remember { mutableStateOf(false) }
+    val isOpen = expanded ?: ownExpanded
+    val setOpen: (Boolean) -> Unit = onExpandedChange ?: { ownExpanded = it }
+    var confirm by remember { mutableStateOf(false) }
+    Box {
+        content { setOpen(true) }
+        androidx.compose.material3.DropdownMenu(expanded = isOpen, onDismissRequest = { setOpen(false) }) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Supprimer") },
+                leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                onClick = { setOpen(false); confirm = true },
+            )
+        }
+    }
+    if (confirm) ConfirmDelete(
+        "« ${item.title} » sera retiré de tes listes, et son fichier effacé s'il était téléchargé.",
+        onYes = { vm.deleteEpisode(item) },
+        onDismiss = { confirm = false },
+    )
 }
