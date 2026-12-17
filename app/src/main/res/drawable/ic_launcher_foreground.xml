@@ -4,32 +4,27 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Casque (podcasts, musique) avec des ondes RSS au centre (flux), sur fond crème. -->
+    <!-- Antenne qui émet (F9) : jaune sur fond rouge. -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#FF312E81"
+        android:strokeColor="#FFFFE600"
         android:strokeWidth="6"
         android:strokeLineCap="round"
-        android:pathData="M30,62 L30,56 A24,24 0,0 1,78 56 L78,62" />
+        android:strokeLineJoin="round"
+        android:pathData="M54,52 L44,82 M54,52 L64,82 M47,72 L61,72" />
     <path
-        android:fillColor="#FFF59E0B"
-        android:pathData="M29,58 L32,58 A5,5 0,0 1,37 63 L37,75 A5,5 0,0 1,32 80 L29,80 A5,5 0,0 1,24 75 L24,63 A5,5 0,0 1,29 58 Z" />
-    <path
-        android:fillColor="#FFF59E0B"
-        android:pathData="M76,58 L79,58 A5,5 0,0 1,84 63 L84,75 A5,5 0,0 1,79 80 L76,80 A5,5 0,0 1,71 75 L71,63 A5,5 0,0 1,76 58 Z" />
-    <path
-        android:fillColor="#FF312E81"
-        android:pathData="M44.5,70 a3.5,3.5 0,1 1,7 0 a3.5,3.5 0,1 1,-7 0" />
+        android:fillColor="#FFFFE600"
+        android:pathData="M49,48 a5,5 0,1 1,10 0 a5,5 0,1 1,-10 0" />
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#FF312E81"
-        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFE600"
+        android:strokeWidth="6"
         android:strokeLineCap="round"
-        android:pathData="M45,60 A11,11 0,0 1,58 73" />
+        android:pathData="M42,38 A16,16 0,0 0,42 58 M66,38 A16,16 0,0 1,66 58" />
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#FF6366F1"
-        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFE600"
+        android:strokeWidth="6"
         android:strokeLineCap="round"
-        android:pathData="M45,52 A19,19 0,0 1,66 73" />
+        android:pathData="M34,30 A27,27 0,0 0,34 66 M74,30 A27,27 0,0 1,74 66" />
 </vector>

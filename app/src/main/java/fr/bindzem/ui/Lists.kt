@@ -140,7 +140,7 @@ fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<Ite
                             Column {
                                 SwipeRow(onRight = { vm.remove(item) }, onLeft = null) {
                                     EpisodeWithMenu(vm, item, expanded = menuFor == item.id, onExpandedChange = { menuFor = if (it) item.id else null }) { _ ->
-                                        ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) })
+                                        ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true)
                                     }
                                 }
                                 HorizontalDivider()
