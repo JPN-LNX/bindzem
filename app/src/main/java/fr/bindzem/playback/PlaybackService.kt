@@ -1,5 +1,9 @@
 package fr.bindzem.playback
 
+import androidx.media3.common.Player
+
+import androidx.media3.common.ForwardingPlayer
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Handler
@@ -60,8 +64,37 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(SKIP_MS)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
-        session = MediaSession.Builder(this, player).build()
+        session = MediaSession.Builder(this, PodcastSkipPlayer(player)).build()
         handler.post(sponsorTick)
+    }
+
+    /**
+     * Les commandes « suivant / précédent » des autoradios, casques et de la notification
+     * avancent ou reculent de 30 s dans un podcast ou une vidéo, au lieu de changer d'épisode.
+     * Pour la musique, elles gardent leur sens : morceau suivant / précédent.
+     */
+    private class PodcastSkipPlayer(player: Player) : ForwardingPlayer(player) {
+        private fun isMusic() = currentMediaItem?.mediaId?.startsWith("m:") == true
+
+        override fun seekToNext() { if (isMusic()) super.seekToNext() else seekForward() }
+        override fun seekToNextMediaItem() { if (isMusic()) super.seekToNextMediaItem() else seekForward() }
+        override fun seekToPrevious() { if (isMusic()) super.seekToPrevious() else seekBack() }
+        override fun seekToPreviousMediaItem() { if (isMusic()) super.seekToPreviousMediaItem() else seekBack() }
+
+        // Boutons toujours actifs pour un podcast, même seul dans la liste.
+        private val skipCommands = listOf(
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+        )
+
+        override fun isCommandAvailable(command: Int): Boolean =
+            if (!isMusic() && currentMediaItem != null && command in skipCommands) true else super.isCommandAvailable(command)
+
+        override fun getAvailableCommands(): Player.Commands {
+            val base = super.getAvailableCommands()
+            if (isMusic() || currentMediaItem == null) return base
+            return base.buildUpon().addAll(*skipCommands.toIntArray()).build()
+        }
     }
 
     /** ytaudio://<id> et ytvideo://<id> deviennent les vraies adresses YouTube (appel réseau, hors fil principal). */

@@ -109,6 +109,14 @@ fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<Ite
     var menuFor by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(fromDb) { if (!dragging) items = fromDb }
     val listState = rememberLazyListState()
+    // À l'ouverture, on se place en bas de la liste, sur les épisodes les plus récents.
+    var scrolledDown by remember(type) { mutableStateOf(false) }
+    LaunchedEffect(type, items.isNotEmpty()) {
+        if (!scrolledDown && items.isNotEmpty()) {
+            listState.scrollToItem(items.lastIndex)
+            scrolledDown = true
+        }
+    }
     val haptic = LocalHapticFeedback.current
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
         moved = true
