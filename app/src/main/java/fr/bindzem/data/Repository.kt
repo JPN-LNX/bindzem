@@ -296,6 +296,12 @@ class Repository(context: Context) {
 
     suspend fun restore(id: Long, status: String, queuedAt: Long = 0) = dao.setStatus(id, status, queuedAt)
 
+    /** Élément lu à 90 % : il quitte sa liste de lecture et compte comme lu (la position est gardée). */
+    suspend fun markListened(id: Long) {
+        dao.setStatus(id, ItemStatus.DONE)
+        dao.setRead(id, true)
+    }
+
     /** Élément lu jusqu'au bout : il quitte sa liste de lecture. */
     suspend fun finishItem(id: Long) {
         dao.setStatus(id, ItemStatus.DONE)

@@ -97,6 +97,24 @@ class PlayerController(private val context: Context, private val repo: Repositor
         }
     }
 
+    /** Épisodes déjà comptés comme lus pendant cette lecture. */
+    private val markedRead = mutableSetOf<Long>()
+
+    /**
+     * Un épisode est considéré comme lu dès 90 % de lecture : il quitte sa liste de lecture,
+     * mais continue de jouer jusqu'au bout si on le laisse.
+     */
+    private fun checkNinetyPercent() {
+        val c = controller ?: return
+        val id = c.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        val dur = c.duration
+        if (dur <= 0 || id in markedRead) return
+        if (c.currentPosition >= dur * 9 / 10) {
+            markedRead.add(id)
+            scope.launch { repo.markListened(id) }
+        }
+    }
+
     private fun finished(id: Long) {
         scope.launch { repo.finishItem(id) }
     }
@@ -121,6 +139,7 @@ class PlayerController(private val context: Context, private val repo: Repositor
             var n = 0
             while (isActive) {
                 refresh()
+                checkNinetyPercent()
                 if (++n % 20 == 0 && controller?.isPlaying == true) {
                     savePosition()
                     saveMusicQueue()
