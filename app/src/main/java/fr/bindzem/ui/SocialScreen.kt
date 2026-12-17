@@ -116,7 +116,13 @@ fun SocialScreen(vm: MainViewModel) {
                     HorizontalDivider()
                 }
                 if (accounts.isEmpty()) item {
-                    EmptyState("Aucun compte suivi.\nAppuie sur + pour ajouter un compte Mastodon (@nom@instance) ou Bluesky (nom.bsky.social).")
+                    // Texte simple : une liste dans une liste ferait planter l'appli.
+                    Text(
+                        "Aucun compte suivi.\nAppuie sur + pour ajouter un compte Mastodon (@nom@instance) ou Bluesky (nom.bsky.social).",
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    )
                 }
                 items(posts, key = { it.id }) { p ->
                     Row(
