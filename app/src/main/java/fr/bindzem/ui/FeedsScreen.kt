@@ -73,7 +73,8 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
         }
     }
 
-    val shown = feeds.filter { filter == null || it.type == filter }
+    // Les comptes sociaux ont leur propre mode (Social).
+    val shown = feeds.filter { it.type != FeedType.SOCIAL && (filter == null || it.type == filter) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {

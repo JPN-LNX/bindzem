@@ -45,7 +45,7 @@ interface BzDao {
     @Query("SELECT COUNT(*) FROM items WHERE feedId = :feedId")
     suspend fun itemCount(feedId: Long): Int
 
-    @Query("$SELECT_WITH_FEED WHERE i.status = 'NEW' ORDER BY i.pubDate DESC")
+    @Query("$SELECT_WITH_FEED WHERE i.status = 'NEW' AND f.type != 'SOCIAL' ORDER BY i.pubDate DESC")
     fun newItems(): Flow<List<ItemWithFeed>>
 
     @Query("$SELECT_WITH_FEED WHERE i.status = 'QUEUED' ORDER BY i.queuedAt ASC")
@@ -56,6 +56,10 @@ interface BzDao {
 
     @Query("$SELECT_WITH_FEED WHERE i.status = 'QUEUED' ORDER BY i.queuedAt ASC")
     suspend fun queuedList(): List<ItemWithFeed>
+
+    /** Fil Social : les publications de tous les comptes Mastodon et Bluesky, les plus récentes d'abord. */
+    @Query("$SELECT_WITH_FEED WHERE f.type = 'SOCIAL' ORDER BY i.pubDate DESC LIMIT 400")
+    fun socialItems(): Flow<List<ItemWithFeed>>
 
     @Query("$SELECT_WITH_FEED WHERE i.id = :id")
     suspend fun itemWithFeed(id: Long): ItemWithFeed?

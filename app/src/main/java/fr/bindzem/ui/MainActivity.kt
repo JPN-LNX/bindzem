@@ -125,6 +125,8 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     var openFeed by rememberSaveable { mutableStateOf<Long?>(null) }
     // Mode Musique : sélecteur « Flux | Musique » en haut, sa propre barre du bas.
     var musicMode by rememberSaveable { mutableStateOf(false) }
+    // Mode Social : comptes Mastodon et Bluesky.
+    var socialMode by rememberSaveable { mutableStateOf(false) }
     var musicTab by rememberSaveable { mutableStateOf(MusicTab.TRACKS) }
     var musicDetail by remember { mutableStateOf<MusicDetail?>(null) }
     var showMusicFolders by remember { mutableStateOf(false) }
@@ -172,13 +174,14 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         }
     }
 
-    BackHandler(enabled = overlay != null || openFeed != null || musicDetail != null || musicMode || tab != Tab.HOME) {
+    BackHandler(enabled = overlay != null || openFeed != null || musicDetail != null || musicMode || socialMode || tab != Tab.HOME) {
         when {
             overlay != null -> overlay = null
             openFeed != null -> openFeed = null
             musicDetail != null -> musicDetail = null
             musicMode && musicTab != MusicTab.TRACKS -> musicTab = MusicTab.TRACKS
             musicMode -> musicMode = false
+            socialMode -> socialMode = false
             else -> tab = Tab.HOME
         }
     }
@@ -239,8 +242,9 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
             TopAppBar(
                 title = {
                     SingleChoiceSegmentedButtonRow {
-                        SegmentedButton(selected = !musicMode, onClick = { musicMode = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Flux") }
-                        SegmentedButton(selected = musicMode, onClick = { musicMode = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Musique") }
+                        SegmentedButton(selected = !musicMode && !socialMode, onClick = { musicMode = false; socialMode = false }, shape = SegmentedButtonDefaults.itemShape(0, 3)) { Text("Media") }
+                        SegmentedButton(selected = socialMode, onClick = { socialMode = true; musicMode = false }, shape = SegmentedButtonDefaults.itemShape(1, 3)) { Text("Social") }
+                        SegmentedButton(selected = musicMode, onClick = { musicMode = true; socialMode = false }, shape = SegmentedButtonDefaults.itemShape(2, 3)) { Text("Musique") }
                     }
                 },
                 actions = {
@@ -267,6 +271,8 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                                 })
                             }
                         }
+                    } else if (socialMode) {
+                        IconButton(onClick = { vm.refresh() }) { Icon(Icons.Outlined.Refresh, "Actualiser") }
                     } else {
                     IconButton(onClick = { vm.refresh() }) { Icon(Icons.Outlined.Refresh, "Actualiser") }
                     Box {
@@ -316,7 +322,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                         overlay = if (playback.isVideo) Overlay.Video else Overlay.Player
                     })
                 }
-                if (musicMode) NavigationBar {
+                if (socialMode) Unit else if (musicMode) NavigationBar {
                     MusicTab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = musicTab == t,
@@ -342,7 +348,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            if (musicMode) MusicTabScreen(
+            if (socialMode) SocialScreen(vm) else if (musicMode) MusicTabScreen(
                 vm, musicTab,
                 onRequestPermission = { musicPermission.launch(vm.music.permission) },
                 onOpenDetail = { musicDetail = it },
@@ -364,7 +370,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     }
 
     // Une adresse partagée vers l'appli ouvre l'onglet Feeds et sa fenêtre d'ajout.
-    LaunchedEffect(sharedUrl) { if (sharedUrl != null) { musicMode = false; tab = Tab.FEEDS } }
+    LaunchedEffect(sharedUrl) { if (sharedUrl != null) { musicMode = false; socialMode = false; tab = Tab.FEEDS } }
 }
 
 @Composable

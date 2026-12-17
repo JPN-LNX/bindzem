@@ -11,12 +11,15 @@ object FeedType {
     const val NEWS = "NEWS"
     const val AUDIO = "AUDIO"
     const val VIDEO = "VIDEO"
+    /** Compte Mastodon ou Bluesky : affiché seulement dans le mode Social. */
+    const val SOCIAL = "SOCIAL"
     val all = listOf(NEWS, AUDIO, VIDEO)
 
     fun label(type: String) = when (type) {
         NEWS -> "News"
         AUDIO -> "Audio"
         VIDEO -> "Vidéo"
+        SOCIAL -> "Social"
         else -> type
     }
 }

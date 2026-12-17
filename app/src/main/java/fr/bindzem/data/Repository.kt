@@ -216,6 +216,33 @@ class Repository(context: Context) {
     }
 
     suspend fun setFeedType(feed: Feed, type: String) = dao.updateFeed(feed.copy(type = type, typeLocked = true))
+    /**
+     * Compte social → adresse de son flux RSS.
+     * Mastodon : « @nom@instance » ou https://instance/@nom → https://instance/@nom.rss
+     * Bluesky : « nom.bsky.social » (ou tout domaine) ou https://bsky.app/profile/nom → https://bsky.app/profile/nom/rss
+     */
+    fun socialFeedUrl(input: String): String? {
+        val t = input.trim().removePrefix("https://").removePrefix("http://").trimEnd('/')
+        Regex("^@?([\\w.-]+)@([\\w.-]+\\.[a-z]{2,})$", RegexOption.IGNORE_CASE).find(t)?.let {
+            return "https://${it.groupValues[2]}/@${it.groupValues[1]}.rss"
+        }
+        Regex("^bsky\\.app/profile/([^/]+)", RegexOption.IGNORE_CASE).find(t)?.let {
+            return "https://bsky.app/profile/${it.groupValues[1]}/rss"
+        }
+        Regex("^([\\w-]+\\.[a-z]{2,})/@([\\w.-]+?)(\\.rss)?$", RegexOption.IGNORE_CASE).find(t)?.let {
+            return "https://${it.groupValues[1]}/@${it.groupValues[2]}.rss"
+        }
+        Regex("^@?([\\w-]+(\\.[\\w-]+)+)$").find(t)?.let {
+            return "https://bsky.app/profile/${it.groupValues[1]}/rss"
+        }
+        return null
+    }
+
+    suspend fun addSocial(input: String): AddResult {
+        val url = socialFeedUrl(input) ?: return AddResult.Error("Compte non reconnu. Exemples : @nom@mastodon.social ou nom.bsky.social")
+        return addFeed(url, forcedType = FeedType.SOCIAL, discover = false)
+    }
+
     suspend fun setAudioOnly(feed: Feed, audioOnly: Boolean) = dao.updateFeed(feed.copy(audioOnly = audioOnly))
     suspend fun setFullText(feed: Feed, fullText: Boolean) = dao.updateFeed(feed.copy(fullText = fullText))
     suspend fun deleteFeed(feed: Feed) = dao.deleteFeed(feed.id)

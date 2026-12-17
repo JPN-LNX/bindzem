@@ -31,6 +31,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun scanMusic() = viewModelScope.launch { music.scan() }
 
+    val socialItems = repo.dao.socialItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Ajoute un compte Mastodon ou Bluesky ; renvoie un message d'erreur, ou null si c'est bon. */
+    suspend fun addSocial(input: String): String? = when (val r = repo.addSocial(input)) {
+        is Repository.AddResult.Added -> { say(UiMessage("Compte ajouté : ${r.feed.title}")); null }
+        is Repository.AddResult.Exists -> "Ce compte est déjà suivi"
+        is Repository.AddResult.Error -> r.message
+    }
+
     val newItems = repo.dao.newItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val queued = repo.dao.queuedItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val feeds = repo.dao.feeds().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

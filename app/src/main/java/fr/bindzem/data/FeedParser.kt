@@ -141,7 +141,10 @@ object FeedParser {
     }
 
     private fun toItem(m: Map<String, String?>): ParsedItem? {
-        val title = m["title"]?.takeIf { it.isNotBlank() } ?: return null
+        // Mastodon et Bluesky : pas de titre, on prend le début du texte.
+        val title = m["title"]?.takeIf { it.isNotBlank() }
+            ?: m["content"]?.let { plainText(it) }?.takeIf { it.isNotBlank() }?.let { if (it.length > 140) it.take(140).trimEnd() + "…" else it }
+            ?: return null
         val youtubeId = m["youtubeId"]
         val guid = m["guid"]?.takeIf { it.isNotBlank() } ?: m["link"] ?: m["mediaUrl"] ?: title
         var mediaType = m["mediaType"]
@@ -204,4 +207,8 @@ object FeedParser {
         val parts = s.split(":").mapNotNull { it.trim().toDoubleOrNull()?.toLong() }
         return parts.fold(0L) { acc, v -> acc * 60 + v }
     }
+
+    /** Texte brut d'un contenu HTML. */
+    fun plainText(html: String): String = android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString()
+        .replace('\uFFFC', ' ').replace(Regex("\\s+"), " ").trim()
 }
