@@ -329,6 +329,22 @@ class Repository(context: Context) {
 
     private val fullTextDone = java.util.Collections.synchronizedSet(mutableSetOf<Long>())
 
+    /**
+     * Article extrait d'une page déjà affichée par un vrai navigateur (WebView).
+     * Sert pour les sites qui bloquent les téléchargements directs (Le Monde, protection anti-robots).
+     */
+    suspend fun articleFromRenderedPage(item: ItemWithFeed, url: String, html: String): String? = withContext(Dispatchers.Default) {
+        try {
+            val content = Readability4JExtended(url, html).parse().content ?: return@withContext null
+            if (plainLength(content) <= plainLength(item.content.orEmpty())) return@withContext null
+            dao.setContent(item.id, content)
+            fullTextDone.add(item.id)
+            content
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     private fun plainLength(html: String) = html.replace(Regex("<[^>]*>"), "").replace(Regex("\\s+"), " ").trim().length
 
     // ---------- Import des abonnements ----------

@@ -102,6 +102,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun feedItems(feedId: Long) = repo.dao.feedItems(feedId)
     suspend fun fullArticle(item: ItemWithFeed, force: Boolean = false): String? = repo.fullArticle(item, force)
 
+    /** Si le téléchargement direct échoue, la page est ouverte dans un navigateur invisible, puis l'article en est extrait. */
+    suspend fun fullArticleViaBrowser(item: ItemWithFeed): String? {
+        val link = item.link ?: return null
+        val html = renderPage(getApplication(), link) ?: return null
+        return repo.articleFromRenderedPage(item, link, html)
+    }
+
     fun addFeed(url: String, onResult: (String?) -> Unit) {
         viewModelScope.launch {
             when (val r = repo.addFeed(url)) {

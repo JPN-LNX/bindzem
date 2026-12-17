@@ -101,6 +101,10 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
         val current = item ?: return@LaunchedEffect
         loadingFull = true
         fullContent = vm.fullArticle(current)
+        // Flux réglé sur « Article complet » mais site qui refuse le téléchargement direct : on passe par le navigateur.
+        if (fullContent == null && current.fullText && !current.content.orEmpty().contains("readability-page")) {
+            fullContent = vm.fullArticleViaBrowser(current)
+        }
         loadingFull = false
     }
 
@@ -115,7 +119,7 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
                         if (it.link != null) IconButton(enabled = !loadingFull, onClick = {
                             scope.launch {
                                 loadingFull = true
-                                val full = vm.fullArticle(it, force = true)
+                                val full = vm.fullArticle(it, force = true) ?: vm.fullArticleViaBrowser(it)
                                 loadingFull = false
                                 if (full != null) fullContent = full
                                 else android.widget.Toast.makeText(context, "Pas d'article plus complet sur le site", android.widget.Toast.LENGTH_SHORT).show()
