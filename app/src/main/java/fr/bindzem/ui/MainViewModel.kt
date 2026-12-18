@@ -119,6 +119,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return repo.articleFromRenderedPage(item, link, html)
     }
 
+    suspend fun searchFeeds(query: String) = repo.searchFeeds(query)
+
     fun addFeed(url: String, onResult: (String?) -> Unit) {
         viewModelScope.launch {
             when (val r = repo.addFeed(url)) {

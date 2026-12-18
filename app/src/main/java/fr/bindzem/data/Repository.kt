@@ -98,6 +98,56 @@ class Repository(context: Context) {
     // ---------- Abonnements ----------
 
     /** Résultat d'un ajout : le flux créé, ou un message d'erreur. */
+    /** Résultat de recherche en ligne : [url] est passée telle quelle à [addFeed]. */
+    data class SearchHit(val title: String, val subtitle: String, val url: String, val imageUrl: String?, val type: String)
+
+    /**
+     * Recherche de nouveaux flux par mots-clés : podcasts dans l'annuaire Apple (iTunes Search, sans clé)
+     * et chaînes YouTube (NewPipeExtractor). Les deux recherches tournent en parallèle ; si l'une échoue, l'autre reste.
+     */
+    suspend fun searchFeeds(query: String): List<SearchHit> = withContext(Dispatchers.IO) {
+        coroutineScope {
+            val podcasts = async {
+                runCatching {
+                    val q = java.net.URLEncoder.encode(query, "UTF-8")
+                    val (_, bytes) = fetch("https://itunes.apple.com/search?media=podcast&entity=podcast&country=FR&limit=20&term=$q")
+                    val arr = JSONObject(String(bytes, Charsets.UTF_8)).optJSONArray("results") ?: JSONArray()
+                    (0 until arr.length()).mapNotNull { i ->
+                        val o = arr.getJSONObject(i)
+                        val feedUrl = o.optString("feedUrl").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        SearchHit(
+                            title = o.optString("collectionName", o.optString("trackName")),
+                            subtitle = listOf(o.optString("artistName"), o.optString("primaryGenreName")).filter { it.isNotBlank() }.joinToString(" · "),
+                            url = feedUrl,
+                            imageUrl = o.optString("artworkUrl600").ifBlank { o.optString("artworkUrl100") }.ifBlank { null },
+                            type = FeedType.AUDIO,
+                        )
+                    }
+                }.getOrDefault(emptyList())
+            }
+            val channels = async {
+                runCatching {
+                    fr.bindzem.youtube.YouTubeResolver.searchChannels(query).map { c ->
+                        SearchHit(
+                            title = c.name,
+                            subtitle = "Chaîne YouTube" + if (c.subscribers > 0) " · ${formatCount(c.subscribers)} abonnés" else "",
+                            url = c.url,
+                            imageUrl = c.thumbnail,
+                            type = FeedType.VIDEO,
+                        )
+                    }
+                }.getOrDefault(emptyList())
+            }
+            podcasts.await() + channels.await()
+        }
+    }
+
+    private fun formatCount(n: Long): String = when {
+        n >= 1_000_000 -> String.format(java.util.Locale.FRANCE, "%.1f M", n / 1_000_000.0)
+        n >= 1_000 -> "${n / 1_000} k"
+        else -> n.toString()
+    }
+
     sealed class AddResult {
         data class Added(val feed: Feed) : AddResult()
         data class Exists(val feed: Feed) : AddResult()

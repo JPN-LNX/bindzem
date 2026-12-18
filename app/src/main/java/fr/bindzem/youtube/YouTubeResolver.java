@@ -104,6 +104,44 @@ public final class YouTubeResolver {
         return s;
     }
 
+    /** Chaîne trouvée par la recherche : nom, adresse, vignette (peut être null), abonnés (-1 si inconnu). */
+    public static final class Channel {
+        public final String name;
+        public final String url;
+        public final String thumbnail;
+        public final long subscribers;
+
+        Channel(String name, String url, String thumbnail, long subscribers) {
+            this.name = name;
+            this.url = url;
+            this.thumbnail = thumbnail;
+            this.subscribers = subscribers;
+        }
+    }
+
+    /** Recherche de chaînes YouTube par mots-clés. Appel réseau bloquant. */
+    public static List<Channel> searchChannels(String query) throws Exception {
+        init();
+        org.schabi.newpipe.extractor.search.SearchInfo info = org.schabi.newpipe.extractor.search.SearchInfo.getInfo(
+                ServiceList.YouTube,
+                ServiceList.YouTube.getSearchQHFactory().fromQuery(
+                        query,
+                        java.util.Collections.singletonList(
+                                org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.CHANNELS),
+                        ""));
+        List<Channel> out = new ArrayList<>();
+        for (org.schabi.newpipe.extractor.InfoItem item : info.getRelatedItems()) {
+            if (!(item instanceof org.schabi.newpipe.extractor.channel.ChannelInfoItem)) continue;
+            org.schabi.newpipe.extractor.channel.ChannelInfoItem c = (org.schabi.newpipe.extractor.channel.ChannelInfoItem) item;
+            String thumb = null;
+            List<org.schabi.newpipe.extractor.Image> imgs = c.getThumbnails();
+            if (imgs != null && !imgs.isEmpty()) thumb = imgs.get(imgs.size() - 1).getUrl();
+            if (thumb != null && thumb.startsWith("//")) thumb = "https:" + thumb;
+            out.add(new Channel(c.getName(), c.getUrl(), thumb, c.getSubscriberCount()));
+        }
+        return out;
+    }
+
     /** Connexion HTTP utilisée par NewPipeExtractor. */
     static final class HttpDownloader extends Downloader {
         @Override

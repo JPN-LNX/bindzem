@@ -25,6 +25,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalFocusManager
+import fr.bindzem.data.Repository
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -64,6 +77,9 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
     var showAdd by remember { mutableStateOf(false) }
     var prefill by remember { mutableStateOf("") }
     var options by remember { mutableStateOf<Feed?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var onlineQuery by remember { mutableStateOf<String?>(null) }
+    val focus = LocalFocusManager.current
 
     LaunchedEffect(sharedUrl) {
         if (sharedUrl != null) {
@@ -74,10 +90,38 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
     }
 
     // Les comptes sociaux ont leur propre mode (Social).
-    val shown = feeds.filter { it.type != FeedType.SOCIAL && (filter == null || it.type == filter) }
+    val q = query.trim()
+    val shown = feeds.filter {
+        it.type != FeedType.SOCIAL && (filter == null || it.type == filter) &&
+            (q.isEmpty() || it.title.contains(q, ignoreCase = true))
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                placeholder = { Text("Rechercher un flux") },
+                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, "Effacer") }
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { if (q.isNotEmpty()) { focus.clearFocus(); onlineQuery = q } }),
+                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+            )
+            if (q.isNotEmpty()) {
+                TextButton(
+                    onClick = { focus.clearFocus(); onlineQuery = q },
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                ) {
+                    Icon(Icons.Filled.Search, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Chercher « $q » en ligne (podcasts, chaînes YouTube)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -93,7 +137,7 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
                 }
             }
             if (shown.isEmpty()) {
-                EmptyState(if (feeds.isEmpty()) "Aucun abonnement.\nAppuie sur + pour ajouter un flux, ou importe tes abonnements (OPML, NewPipe, YouTube) depuis le menu ⋮." else "Aucun abonnement de ce type.")
+                EmptyState(if (feeds.isEmpty()) "Aucun abonnement.\nAppuie sur + pour ajouter un flux, ou importe tes abonnements (OPML, NewPipe, YouTube) depuis le menu ⋮." else if (q.isNotEmpty()) "Aucun de tes abonnements ne correspond.\nUtilise « Chercher en ligne » pour trouver de nouveaux flux." else "Aucun abonnement de ce type.")
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
@@ -114,6 +158,7 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
     }
 
     if (showAdd) AddFeedDialog(vm, prefill) { showAdd = false }
+    onlineQuery?.let { OnlineSearchDialog(vm, it) { onlineQuery = null } }
     options?.let { f ->
         // On relit le flux à jour (le type peut avoir changé).
         val current = feeds.firstOrNull { it.id == f.id } ?: f
@@ -255,5 +300,55 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } },
         dismissButton = { TextButton(onClick = { confirmDelete = true }) { Text("Se désabonner", color = MaterialTheme.colorScheme.error) } },
+    )
+}
+
+/** Résultats de la recherche en ligne : podcasts (annuaire Apple) et chaînes YouTube, avec abonnement en un appui. */
+@Composable
+fun OnlineSearchDialog(vm: MainViewModel, query: String, onClose: () -> Unit) {
+    var hits by remember { mutableStateOf<List<Repository.SearchHit>?>(null) }
+    val state = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() } // url -> busy / done / message d'erreur
+    LaunchedEffect(query) { hits = vm.searchFeeds(query) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("« $query »", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        text = {
+            val list = hits
+            when {
+                list == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                list.isEmpty() -> Text("Aucun résultat. Pour un site ou un blog, colle son adresse avec le bouton +.")
+                else -> LazyColumn(Modifier.heightIn(max = 480.dp)) {
+                    listItems(list, key = { it.url }) { hit ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.secondaryContainer)) {
+                                if (hit.imageUrl != null) AsyncImage(hit.imageUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                else Icon(typeIcon(hit.type), null, Modifier.align(Alignment.Center))
+                            }
+                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                Text(hit.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                val st = state[hit.url]
+                                val sub = if (st != null && st != "busy" && st != "done") st else hit.subtitle
+                                Text(
+                                    sub,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (sub == st) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            when (state[hit.url]) {
+                                "busy" -> CircularProgressIndicator(Modifier.size(24.dp))
+                                "done" -> Icon(Icons.Filled.CheckCircle, "Abonné", tint = MaterialTheme.colorScheme.primary)
+                                else -> IconButton(onClick = {
+                                    state[hit.url] = "busy"
+                                    vm.addFeed(hit.url) { err -> state[hit.url] = err ?: "done" }
+                                }) { Icon(Icons.Filled.AddCircle, "S'abonner", tint = MaterialTheme.colorScheme.primary) }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } },
     )
 }
