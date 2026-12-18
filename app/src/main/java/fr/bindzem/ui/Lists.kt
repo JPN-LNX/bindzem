@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -76,6 +77,8 @@ fun typeIcon(type: String): ImageVector = when (type) {
 @Composable
 fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
     val items by vm.newItems.collectAsState()
+    var info by remember { mutableStateOf<ItemWithFeed?>(null) }
+    info?.let { EpisodeInfoSheet(vm, it) { info = null } }
     PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         if (items.isEmpty()) {
             EmptyState("Aucune nouveauté.\nTire vers le bas pour actualiser, ou ajoute des flux dans l'onglet Feeds.")
@@ -85,9 +88,13 @@ fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> 
                     SwipeRow(
                         onRight = { vm.remove(item) },
                         onLeft = { vm.queue(item) },
-                    ) { // Accueil : pas d'ouverture au toucher, on trie seulement en glissant.
+                    ) { // Accueil : un toucher affiche la présentation (podcast, vidéo), sans lancer la lecture.
                         EpisodeWithMenu(vm, item) { openMenu ->
-                            ItemRow(item, onClick = null, onStar = { vm.toggleFavorite(item) }, fullTitles = true, onLongClick = openMenu)
+                            ItemRow(
+                                item,
+                                onClick = if (item.listType != FeedType.NEWS) ({ info = item }) else null,
+                                onStar = { vm.toggleFavorite(item) }, fullTitles = true, onLongClick = openMenu,
+                            )
                         } }
                     HorizontalDivider()
                 }
@@ -309,4 +316,49 @@ fun EpisodeWithMenu(
         onYes = { vm.deleteEpisode(item) },
         onDismiss = { confirm = false },
     )
+}
+
+/** Présentation d'un épisode (podcast ou vidéo) : image, titre, date et description, sans lancer la lecture. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EpisodeInfoSheet(vm: MainViewModel, item: ItemWithFeed, onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose) {
+        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            item {
+                AsyncImage(
+                    model = item.imageUrl ?: item.feedImage, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(item.feedTitle, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(item.title, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    DateUtils.getRelativeTimeSpanString(item.pubDate).toString(),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.FilledTonalButton(onClick = { vm.queue(item); onClose() }) {
+                        Icon(Icons.Outlined.PlaylistAdd, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Liste de lecture")
+                    }
+                    androidx.compose.material3.OutlinedButton(onClick = { shareItem(context, item) }) {
+                        Icon(Icons.Outlined.Share, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Partager")
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    item.content?.let { fr.bindzem.data.FeedParser.plainText(it) }?.takeIf { it.isNotBlank() }
+                        ?: "Pas de description pour cet épisode.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(32.dp))
+            }
+        }
+    }
 }
