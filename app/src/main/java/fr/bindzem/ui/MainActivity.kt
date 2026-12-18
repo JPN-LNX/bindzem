@@ -97,7 +97,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Barre du haut rouge : icônes de la barre d'état en blanc.
+        enableEdgeToEdge(statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         vm.player.attach()
         handleIntent(intent)
         setContent { BzTheme { App(vm, sharedUrl.value) { sharedUrl.value = null } } }
@@ -240,11 +241,12 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = bzTopBarColors(),
                 title = {
                     SingleChoiceSegmentedButtonRow {
-                        SegmentedButton(selected = !musicMode && !socialMode, onClick = { musicMode = false; socialMode = false }, shape = SegmentedButtonDefaults.itemShape(0, 3)) { Text("Media") }
-                        SegmentedButton(selected = socialMode, onClick = { socialMode = true; musicMode = false }, shape = SegmentedButtonDefaults.itemShape(1, 3)) { Text("Social") }
-                        SegmentedButton(selected = musicMode, onClick = { musicMode = true; socialMode = false }, shape = SegmentedButtonDefaults.itemShape(2, 3)) { Text("Musique") }
+                        SegmentedButton(selected = !musicMode && !socialMode, onClick = { musicMode = false; socialMode = false }, shape = SegmentedButtonDefaults.itemShape(0, 3), colors = bzSegmentedColors()) { Text("Media") }
+                        SegmentedButton(selected = socialMode, onClick = { socialMode = true; musicMode = false }, shape = SegmentedButtonDefaults.itemShape(1, 3), colors = bzSegmentedColors()) { Text("Social") }
+                        SegmentedButton(selected = musicMode, onClick = { musicMode = true; socialMode = false }, shape = SegmentedButtonDefaults.itemShape(2, 3), colors = bzSegmentedColors()) { Text("Musique") }
                     }
                 },
                 actions = {
@@ -398,7 +400,7 @@ fun MiniPlayer(state: PlaybackState, onToggle: () -> Unit, onOpen: () -> Unit, e
                 }
             }
             val progress = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp))
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp), color = MaterialTheme.colorScheme.tertiary)
         }
     }
 }

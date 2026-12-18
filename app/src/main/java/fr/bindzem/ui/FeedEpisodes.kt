@@ -47,6 +47,7 @@ fun FeedEpisodesScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
+                colors = bzTopBarColors(),
                 title = { Text(feed?.title ?: "", maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
                 actions = { IconButton(onClick = { options = true }) { Icon(Icons.Outlined.Settings, "Options de l'abonnement") } },

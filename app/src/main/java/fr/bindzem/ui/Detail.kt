@@ -113,6 +113,7 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = bzTopBarColors(),
                 title = { Text(item?.feedTitle ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
                 actions = {
@@ -194,6 +195,7 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = bzTopBarColors(),
                 title = { Text("") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
             )
