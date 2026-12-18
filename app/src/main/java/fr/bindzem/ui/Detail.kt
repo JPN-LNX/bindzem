@@ -223,7 +223,7 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
                     dragging?.let { vm.player.seekTo((it * dur).toLong()) }
                     dragging = null
                 },
-                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = BzYellow, activeTrackColor = BzYellow),
+                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = BzRed, activeTrackColor = BzRed),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(formatTime(state.positionMs), style = MaterialTheme.typography.labelMedium)
@@ -233,17 +233,17 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 // Musique : morceau précédent / suivant ; flux : reculer / avancer de 30 s.
                 if (state.isMusic) IconButton(onClick = { vm.player.previous() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.SkipPrevious, "Morceau précédent", Modifier.size(36.dp))
+                    Icon(Icons.Filled.SkipPrevious, "Morceau précédent", Modifier.size(36.dp), tint = BzRed)
                 } else IconButton(onClick = { vm.player.seekBack() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.Replay30, "Reculer de 30 s", Modifier.size(36.dp))
+                    Icon(Icons.Filled.Replay30, "Reculer de 30 s", Modifier.size(36.dp), tint = BzRed)
                 }
-                FilledIconButton(onClick = { vm.player.togglePlay() }, modifier = Modifier.size(72.dp), colors = IconButtonDefaults.filledIconButtonColors()) {
+                FilledIconButton(onClick = { vm.player.togglePlay() }, modifier = Modifier.size(72.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = BzRed, contentColor = androidx.compose.ui.graphics.Color.White)) {
                     Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) "Pause" else "Lecture", Modifier.size(40.dp))
                 }
                 if (state.isMusic) IconButton(onClick = { vm.player.next() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.SkipNext, "Morceau suivant", Modifier.size(36.dp))
+                    Icon(Icons.Filled.SkipNext, "Morceau suivant", Modifier.size(36.dp), tint = BzRed)
                 } else IconButton(onClick = { vm.player.seekForward() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.Forward30, "Avancer de 30 s", Modifier.size(36.dp))
+                    Icon(Icons.Filled.Forward30, "Avancer de 30 s", Modifier.size(36.dp), tint = BzRed)
                 }
             }
             // Étoile en bas à gauche, poubelle en bas à droite.

@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.Color
 /** Jaune de l'icône (F9), pour la barre de progression de la lecture. */
 val BzYellow = Color(0xFFFFE600)
 
+/** Rouge de l'icône (F9), pour les commandes du lecteur plein écran. */
+val BzRed = Color(0xFFFF0033)
+
 private val LightColors = lightColorScheme(
     primary = Color(0xFF2E7D32),
     onPrimary = Color.White,
