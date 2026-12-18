@@ -398,7 +398,7 @@ fun MiniPlayer(state: PlaybackState, onToggle: () -> Unit, onOpen: () -> Unit, e
                 }
             }
             val progress = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp))
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp), color = BzYellow)
         }
     }
 }

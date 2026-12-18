@@ -223,6 +223,7 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
                     dragging?.let { vm.player.seekTo((it * dur).toLong()) }
                     dragging = null
                 },
+                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = BzYellow, activeTrackColor = BzYellow),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(formatTime(state.positionMs), style = MaterialTheme.typography.labelMedium)
