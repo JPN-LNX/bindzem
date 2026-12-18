@@ -10,6 +10,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -364,7 +365,12 @@ fun PlayerActions(vm: MainViewModel, state: fr.bindzem.playback.PlaybackState, t
     var confirm by remember { mutableStateOf(false) }
     if (track == null && item == null) return
     val favorite = if (track != null) track.key in favs else item?.favorite == true
+    var showInfo by remember { mutableStateOf(false) }
+    // Dans l'ordre : infos, étoile, partager, poubelle.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        IconButton(onClick = { showInfo = true }, modifier = Modifier.size(56.dp)) {
+            Icon(Icons.Outlined.Info, "Infos", Modifier.size(30.dp), tint = tint)
+        }
         IconButton(onClick = {
             if (track != null) vm.music.toggleFavorite(track)
             else item?.let { scope.launch { vm.toggleFavorite(it).join(); reload++ } }
@@ -382,6 +388,21 @@ fun PlayerActions(vm: MainViewModel, state: fr.bindzem.playback.PlaybackState, t
         IconButton(onClick = { confirm = true }, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Outlined.Delete, "Supprimer", Modifier.size(32.dp), tint = tint)
         }
+    }
+    if (showInfo) {
+        if (track != null) AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text(track.title) },
+            text = {
+                Column {
+                    Text("Artiste : ${track.artist}")
+                    Text("Album : ${track.album}")
+                    Text("Durée : ${formatTime(track.durationMs)}")
+                    Text("Dossier : ${track.folder}", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("Fermer") } },
+        ) else item?.let { EpisodeInfoSheet(vm, it) { showInfo = false } }
     }
     if (confirm) ConfirmDelete(
         detail = if (track != null) "« ${track.title} » de ${track.artist} sera effacé du téléphone."
