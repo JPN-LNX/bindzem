@@ -77,8 +77,10 @@ import fr.bindzem.playback.PlaybackState
 import kotlinx.coroutines.launch
 
 /** Partage un élément : le menu de partage d'Android, où Signal apparaît parmi les choix. */
-fun shareItem(context: android.content.Context, item: ItemWithFeed) {
-    val text = listOfNotNull(item.title, item.link).joinToString("\n")
+fun shareItem(context: android.content.Context, item: ItemWithFeed) =
+    shareText(context, listOfNotNull(item.title, item.link).joinToString("\n"))
+
+fun shareText(context: android.content.Context, text: String) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)

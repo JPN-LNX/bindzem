@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -148,7 +149,7 @@ fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<Ite
                             Column {
                                 SwipeRow(onRight = { vm.remove(item) }, onLeft = null) {
                                     EpisodeWithMenu(vm, item, expanded = menuFor == item.id, onExpandedChange = { menuFor = if (it) item.id else null }) { _ ->
-                                        ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true)
+                                        ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, showShare = true)
                                     }
                                 }
                                 HorizontalDivider()
@@ -206,7 +207,7 @@ fun SwipeRow(onRight: (() -> Unit)?, onLeft: (() -> Unit)?, content: @Composable
 @Composable
 /** [fullTitles] : titres affichés en entier, sans coupure (Accueil). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-fun ItemRow(item: ItemWithFeed, onClick: (() -> Unit)?, onStar: () -> Unit, fullTitles: Boolean = false, onLongClick: (() -> Unit)? = null) {
+fun ItemRow(item: ItemWithFeed, onClick: (() -> Unit)?, onStar: () -> Unit, fullTitles: Boolean = false, onLongClick: (() -> Unit)? = null, showShare: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().then(
             if (onClick != null || onLongClick != null) Modifier.combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick) else Modifier
@@ -248,9 +249,18 @@ fun ItemRow(item: ItemWithFeed, onClick: (() -> Unit)?, onStar: () -> Unit, full
             )
         }
         // Étoile : un favori est gardé et, pour l'audio et la vidéo, téléchargé sur le téléphone.
-        IconButton(onClick = onStar) {
-            if (item.favorite) Icon(Icons.Filled.Star, "Retirer des favoris", tint = MaterialTheme.colorScheme.primary)
-            else Icon(Icons.Outlined.StarOutline, "Mettre en favori", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            IconButton(onClick = onStar) {
+                if (item.favorite) Icon(Icons.Filled.Star, "Retirer des favoris", tint = MaterialTheme.colorScheme.primary)
+                else Icon(Icons.Outlined.StarOutline, "Mettre en favori", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Listes de lecture : partager l'épisode, sous l'étoile.
+            if (showShare) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                IconButton(onClick = { shareItem(context, item) }) {
+                    Icon(Icons.Outlined.Share, "Partager", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }

@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -358,6 +359,7 @@ fun PlayerActions(vm: MainViewModel, state: fr.bindzem.playback.PlaybackState, t
         value = state.itemId?.let { vm.item(it) }
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val context = LocalContext.current
     val delete = rememberTrackDeleter(vm)
     var confirm by remember { mutableStateOf(false) }
     if (track == null && item == null) return
@@ -369,6 +371,13 @@ fun PlayerActions(vm: MainViewModel, state: fr.bindzem.playback.PlaybackState, t
         }, modifier = Modifier.size(56.dp)) {
             if (favorite) Icon(Icons.Filled.Star, "Retirer des favoris", Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
             else Icon(Icons.Outlined.StarOutline, "Mettre en favori", Modifier.size(32.dp), tint = tint)
+        }
+        // Au centre, sous le bouton lecture : partager l'épisode (ou le titre du morceau).
+        IconButton(onClick = {
+            if (track != null) shareText(context, "${track.title} - ${track.artist}")
+            else item?.let { shareItem(context, it) }
+        }, modifier = Modifier.size(56.dp)) {
+            Icon(Icons.Outlined.Share, "Partager", Modifier.size(30.dp), tint = tint)
         }
         IconButton(onClick = { confirm = true }, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Outlined.Delete, "Supprimer", Modifier.size(32.dp), tint = tint)
