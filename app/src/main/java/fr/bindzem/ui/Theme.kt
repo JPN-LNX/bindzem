@@ -16,6 +16,9 @@ val BzYellow = Color(0xFFFFE600)
 
 // Le rouge sert aux barres et aux boutons, le jaune aux éléments actifs (étoile, onglet choisi, progression).
 // Le fond reste neutre pour garder le texte lisible.
+/** Jaune de l'icône (F9), pour la barre de progression de la lecture. */
+val BzYellow = Color(0xFFFFE600)
+
 private val LightColors = lightColorScheme(
     primary = Color(0xFFD7002B),
     onPrimary = Color.White,
