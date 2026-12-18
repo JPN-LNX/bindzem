@@ -248,7 +248,7 @@ fun TrackRow(t: Track, favorite: Boolean, playing: Boolean, onClick: () -> Unit,
             )
         }
         IconButton(onClick = onStar) {
-            if (favorite) Icon(Icons.Filled.Star, "Retirer des favoris", tint = MaterialTheme.colorScheme.tertiary)
+            if (favorite) Icon(Icons.Filled.Star, "Retirer des favoris", tint = MaterialTheme.colorScheme.primary)
             else Icon(Icons.Outlined.StarOutline, "Mettre en favori", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -284,7 +284,6 @@ fun MusicDetailScreen(vm: MainViewModel, detail: MusicDetail, onBack: () -> Unit
     Scaffold(
         topBar = {
             TopAppBar(
-                colors = bzTopBarColors(),
                 title = { Text(detail.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
                 actions = {
@@ -376,7 +375,7 @@ fun PlayerActions(vm: MainViewModel, state: fr.bindzem.playback.PlaybackState, t
             if (track != null) vm.music.toggleFavorite(track)
             else item?.let { scope.launch { vm.toggleFavorite(it).join(); reload++ } }
         }, modifier = Modifier.size(56.dp)) {
-            if (favorite) Icon(Icons.Filled.Star, "Retirer des favoris", Modifier.size(32.dp), tint = MaterialTheme.colorScheme.tertiary)
+            if (favorite) Icon(Icons.Filled.Star, "Retirer des favoris", Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
             else Icon(Icons.Outlined.StarOutline, "Mettre en favori", Modifier.size(32.dp), tint = tint)
         }
         // Au centre, sous le bouton lecture : partager l'épisode (ou le titre du morceau).

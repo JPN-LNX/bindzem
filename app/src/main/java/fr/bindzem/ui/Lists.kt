@@ -306,7 +306,7 @@ fun ItemRow(item: ItemWithFeed, onClick: (() -> Unit)?, onStar: () -> Unit, full
         // Étoile : un favori est gardé et, pour l'audio et la vidéo, téléchargé sur le téléphone.
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             IconButton(onClick = onStar) {
-                if (item.favorite) Icon(Icons.Filled.Star, "Retirer des favoris", tint = MaterialTheme.colorScheme.tertiary)
+                if (item.favorite) Icon(Icons.Filled.Star, "Retirer des favoris", tint = MaterialTheme.colorScheme.primary)
                 else Icon(Icons.Outlined.StarOutline, "Mettre en favori", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // Listes de lecture : partager l'épisode, sous l'étoile.
