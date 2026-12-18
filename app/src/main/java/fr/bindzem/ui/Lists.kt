@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -110,6 +111,8 @@ fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> 
 fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
     // Filtre étoile : seulement les favoris de ce type, y compris ceux déjà lus et sortis de la liste.
     var favoritesOnly by rememberSaveable(type) { mutableStateOf(false) }
+    var info by remember { mutableStateOf<ItemWithFeed?>(null) }
+    info?.let { EpisodeInfoSheet(vm, it) { info = null } }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.FilterChip(
@@ -120,13 +123,13 @@ fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<Ite
             )
         }
         Box(Modifier.weight(1f)) {
-            if (favoritesOnly) FavoritesList(vm, type, onOpen) else QueueList(vm, type, onOpen)
+            if (favoritesOnly) FavoritesList(vm, type, onOpen) { info = it } else QueueList(vm, type, onOpen) { info = it }
         }
     }
 }
 
 @Composable
-private fun FavoritesList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
+private fun FavoritesList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit, onInfo: (ItemWithFeed) -> Unit) {
     val all by vm.favorites.collectAsState()
     val items = all.filter { it.listType == type }
     if (items.isEmpty()) {
@@ -136,7 +139,7 @@ private fun FavoritesList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed
     LazyColumn(Modifier.fillMaxSize()) {
         items(items, key = { it.id }) { item ->
             EpisodeWithMenu(vm, item) { openMenu ->
-                ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, onLongClick = openMenu, showShare = true)
+                ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, onLongClick = openMenu, showShare = true, onInfo = { onInfo(item) })
             }
             HorizontalDivider()
         }
@@ -145,7 +148,7 @@ private fun FavoritesList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QueueList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
+private fun QueueList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit, onInfo: (ItemWithFeed) -> Unit) {
     val all by vm.queued.collectAsState()
     val fromDb = all.filter { it.listType == type }
     // Copie locale pendant le déplacement, enregistrée au lâcher.
@@ -195,7 +198,7 @@ private fun QueueList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, Li
                             Column {
                                 SwipeRow(onRight = { vm.remove(item) }, onLeft = null) {
                                     EpisodeWithMenu(vm, item, expanded = menuFor == item.id, onExpandedChange = { menuFor = if (it) item.id else null }) { _ ->
-                                        ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, showShare = true)
+                                        ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, showShare = true, onInfo = { onInfo(item) })
                                     }
                                 }
                                 HorizontalDivider()
@@ -253,19 +256,25 @@ fun SwipeRow(onRight: (() -> Unit)?, onLeft: (() -> Unit)?, content: @Composable
 @Composable
 /** [fullTitles] : titres affichés en entier, sans coupure (Accueil). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-fun ItemRow(item: ItemWithFeed, onClick: (() -> Unit)?, onStar: () -> Unit, fullTitles: Boolean = false, onLongClick: (() -> Unit)? = null, showShare: Boolean = false) {
+fun ItemRow(item: ItemWithFeed, onClick: (() -> Unit)?, onStar: () -> Unit, fullTitles: Boolean = false, onLongClick: (() -> Unit)? = null, showShare: Boolean = false, onInfo: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().then(
             if (onClick != null || onLongClick != null) Modifier.combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick) else Modifier
         ).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = item.imageUrl ?: item.feedImage,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-        )
+        // Listes de lecture : miniature réduite, avec le bouton Infos en dessous.
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            AsyncImage(
+                model = item.imageUrl ?: item.feedImage,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(if (onInfo != null) 44.dp else 56.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            if (onInfo != null) IconButton(onClick = onInfo, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Outlined.Info, "Infos", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
