@@ -7,6 +7,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -107,6 +108,44 @@ fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
+    // Filtre étoile : seulement les favoris de ce type, y compris ceux déjà lus et sortis de la liste.
+    var favoritesOnly by rememberSaveable(type) { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.FilterChip(
+                selected = favoritesOnly,
+                onClick = { favoritesOnly = !favoritesOnly },
+                label = { Text("Favoris") },
+                leadingIcon = { Icon(if (favoritesOnly) Icons.Filled.Star else Icons.Outlined.StarOutline, null, Modifier.size(18.dp)) },
+            )
+        }
+        Box(Modifier.weight(1f)) {
+            if (favoritesOnly) FavoritesList(vm, type, onOpen) else QueueList(vm, type, onOpen)
+        }
+    }
+}
+
+@Composable
+private fun FavoritesList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
+    val all by vm.favorites.collectAsState()
+    val items = all.filter { it.listType == type }
+    if (items.isEmpty()) {
+        EmptyState("Aucun favori ${FeedType.label(type)}.\nTouche l'étoile d'un épisode pour le garder ici.")
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
+        items(items, key = { it.id }) { item ->
+            EpisodeWithMenu(vm, item) { openMenu ->
+                ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, onLongClick = openMenu, showShare = true)
+            }
+            HorizontalDivider()
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QueueList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
     val all by vm.queued.collectAsState()
     val fromDb = all.filter { it.listType == type }
     // Copie locale pendant le déplacement, enregistrée au lâcher.

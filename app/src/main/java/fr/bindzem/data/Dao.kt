@@ -61,6 +61,9 @@ interface BzDao {
     @Query("$SELECT_WITH_FEED WHERE f.type = 'SOCIAL' ORDER BY i.pubDate DESC LIMIT 400")
     fun socialItems(): Flow<List<ItemWithFeed>>
 
+    @Query("$SELECT_WITH_FEED WHERE i.favorite = 1 ORDER BY i.pubDate DESC")
+    fun favoriteItems(): Flow<List<ItemWithFeed>>
+
     @Query("$SELECT_WITH_FEED WHERE i.id = :id")
     suspend fun itemWithFeed(id: Long): ItemWithFeed?
 

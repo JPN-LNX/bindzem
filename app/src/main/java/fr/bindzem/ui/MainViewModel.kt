@@ -41,6 +41,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val newItems = repo.dao.newItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val favorites = repo.dao.favoriteItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val queued = repo.dao.queuedItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val feeds = repo.dao.feeds().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
