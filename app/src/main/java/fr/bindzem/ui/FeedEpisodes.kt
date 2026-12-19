@@ -41,6 +41,9 @@ fun FeedEpisodesScreen(
     val feed = feeds.firstOrNull { it.id == feedId }
     val items by remember(feedId) { vm.feedItems(feedId) }.collectAsState(initial = emptyList())
     var options by remember { mutableStateOf(false) }
+    // Un toucher affiche la présentation de l'épisode (avec Lire / Ajouter à la playlist), sans lancer la lecture.
+    var info by remember { mutableStateOf<ItemWithFeed?>(null) }
+    info?.let { EpisodeInfoSheet(vm, it, onPlay = { onOpen(it, items) }) { info = null } }
 
     Scaffold(
         // Confirmation « Ajouté à la liste … » après un glissement.
@@ -60,7 +63,7 @@ fun FeedEpisodesScreen(
                 items(items, key = { "${it.id}-${it.status}" }) { item ->
                     SwipeRow(onRight = null, onLeft = if (item.status == "QUEUED") null else ({ vm.queue(item) })) {
                         EpisodeWithMenu(vm, item) { openMenu ->
-                            ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, onLongClick = openMenu)
+                            ItemRow(item, onClick = { info = item }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, onLongClick = openMenu)
                         }
                     }
                     HorizontalDivider()

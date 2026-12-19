@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Info
@@ -80,7 +81,7 @@ fun typeIcon(type: String): ImageVector = when (type) {
 fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
     val items by vm.newItems.collectAsState()
     var info by remember { mutableStateOf<ItemWithFeed?>(null) }
-    info?.let { EpisodeInfoSheet(vm, it) { info = null } }
+    info?.let { EpisodeInfoSheet(vm, it, onPlay = { onOpen(it, items) }) { info = null } }
     PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         if (items.isEmpty()) {
             EmptyState("Aucune nouveauté.\nTire vers le bas pour actualiser, ou ajoute des flux dans l'onglet Feeds.")
@@ -111,8 +112,8 @@ fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> 
 fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
     // Filtre étoile : seulement les favoris de ce type, y compris ceux déjà lus et sortis de la liste.
     var favoritesOnly by rememberSaveable(type) { mutableStateOf(false) }
-    var info by remember { mutableStateOf<ItemWithFeed?>(null) }
-    info?.let { EpisodeInfoSheet(vm, it) { info = null } }
+    var info by remember { mutableStateOf<Pair<ItemWithFeed, List<ItemWithFeed>>?>(null) }
+    info?.let { (item, list) -> EpisodeInfoSheet(vm, item, onPlay = { onOpen(item, list) }) { info = null } }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.FilterChip(
@@ -123,13 +124,13 @@ fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<Ite
             )
         }
         Box(Modifier.weight(1f)) {
-            if (favoritesOnly) FavoritesList(vm, type, onOpen) { info = it } else QueueList(vm, type, onOpen) { info = it }
+            if (favoritesOnly) FavoritesList(vm, type, onOpen) { i, l -> info = i to l } else QueueList(vm, type, onOpen) { i, l -> info = i to l }
         }
     }
 }
 
 @Composable
-private fun FavoritesList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit, onInfo: (ItemWithFeed) -> Unit) {
+private fun FavoritesList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit, onInfo: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
     val all by vm.favorites.collectAsState()
     val items = all.filter { it.listType == type }
     if (items.isEmpty()) {
@@ -139,7 +140,7 @@ private fun FavoritesList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed
     LazyColumn(Modifier.fillMaxSize()) {
         items(items, key = { it.id }) { item ->
             EpisodeWithMenu(vm, item) { openMenu ->
-                ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, onLongClick = openMenu, showShare = true, onInfo = { onInfo(item) })
+                ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, onLongClick = openMenu, showShare = true, onInfo = { onInfo(item, items) })
             }
             HorizontalDivider()
         }
@@ -148,7 +149,7 @@ private fun FavoritesList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QueueList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit, onInfo: (ItemWithFeed) -> Unit) {
+private fun QueueList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit, onInfo: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
     val all by vm.queued.collectAsState()
     val fromDb = all.filter { it.listType == type }
     // Copie locale pendant le déplacement, enregistrée au lâcher.
@@ -198,7 +199,7 @@ private fun QueueList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, Li
                             Column {
                                 SwipeRow(onRight = { vm.remove(item) }, onLeft = null) {
                                     EpisodeWithMenu(vm, item, expanded = menuFor == item.id, onExpandedChange = { menuFor = if (it) item.id else null }) { _ ->
-                                        ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, showShare = true, onInfo = { onInfo(item) })
+                                        ItemRow(item, onClick = { onOpen(item, items) }, onStar = { vm.toggleFavorite(item) }, fullTitles = true, showShare = true, onInfo = { onInfo(item, items) })
                                     }
                                 }
                                 HorizontalDivider()
@@ -369,7 +370,7 @@ fun EpisodeWithMenu(
 /** Présentation d'un épisode (podcast ou vidéo) : image, titre, date et description, sans lancer la lecture. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EpisodeInfoSheet(vm: MainViewModel, item: ItemWithFeed, onClose: () -> Unit) {
+fun EpisodeInfoSheet(vm: MainViewModel, item: ItemWithFeed, onPlay: (() -> Unit)? = null, onClose: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -388,11 +389,20 @@ fun EpisodeInfoSheet(vm: MainViewModel, item: ItemWithFeed, onClose: () -> Unit)
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.FilledTonalButton(onClick = { vm.queue(item); onClose() }) {
-                        Icon(Icons.Outlined.PlaylistAdd, null)
+                    if (onPlay != null) androidx.compose.material3.Button(onClick = { onClose(); onPlay() }) {
+                        Icon(Icons.Filled.PlayArrow, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Liste de lecture")
+                        Text(if (item.listType == FeedType.NEWS) "Lire l'article" else "Lire")
                     }
+                    val queued = item.status == "QUEUED"
+                    androidx.compose.material3.FilledTonalButton(enabled = !queued, onClick = { vm.queue(item); onClose() }) {
+                        Icon(if (queued) Icons.Outlined.PlaylistAddCheck else Icons.Outlined.PlaylistAdd, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (queued) "Dans la playlist" else "Ajouter à la playlist")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     androidx.compose.material3.OutlinedButton(onClick = { shareItem(context, item) }) {
                         Icon(Icons.Outlined.Share, null)
                         Spacer(Modifier.width(6.dp))
