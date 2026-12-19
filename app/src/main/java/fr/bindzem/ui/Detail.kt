@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Replay30
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarOutline
@@ -96,6 +97,12 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
     var reload by remember { mutableStateOf(0) }
     val item by produceState<ItemWithFeed?>(null, itemId, reload) { value = vm.item(itemId) }
     val dark = isSystemInDarkTheme()
+    // Mode lecture : taille du texte, police et fond, gardés d'un article à l'autre.
+    val readerPrefs = remember { context.getSharedPreferences("reader", android.content.Context.MODE_PRIVATE) }
+    var textSize by remember { mutableStateOf(readerPrefs.getInt("size", 17)) }
+    var serif by remember { mutableStateOf(readerPrefs.getBoolean("serif", false)) }
+    var readerTheme by remember { mutableStateOf(readerPrefs.getString("theme", "auto") ?: "auto") }
+    var showReader by remember { mutableStateOf(false) }
     // Si le flux ne donne qu'un résumé, on va chercher l'article complet sur le site.
     var loadingFull by remember(itemId) { mutableStateOf(false) }
     var fullContent by remember(itemId) { mutableStateOf<String?>(null) }
@@ -127,6 +134,7 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
                                 else android.widget.Toast.makeText(context, "Pas d'article plus complet sur le site", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         }) { Icon(Icons.Outlined.Article, "Charger l'article complet") }
+                        IconButton(onClick = { showReader = true }) { Icon(Icons.Outlined.FormatSize, "Affichage de l'article") }
                         IconButton(onClick = { scope.launch { vm.toggleFavorite(it).join(); reload++ } }) {
                             Icon(if (it.favorite) Icons.Outlined.Star else Icons.Outlined.StarOutline, "Favori")
                         }
@@ -142,7 +150,8 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
         },
     ) { padding ->
         val it = item ?: return@Scaffold
-        val html = articleHtml(it.copy(content = fullContent ?: it.content), dark)
+        val colors = readerColors(readerTheme, dark)
+        val html = articleHtml(it.copy(content = fullContent ?: it.content), colors, textSize, serif)
         Column(Modifier.padding(padding).fillMaxSize()) {
         if (loadingFull) LinearProgressIndicator(Modifier.fillMaxWidth())
         AndroidView(
@@ -151,7 +160,7 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
                 WebView(ctx).apply {
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                     settings.javaScriptEnabled = false
-                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    setBackgroundColor(android.graphics.Color.parseColor(colors.bg))
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
                             ctx.startActivity(Intent(Intent.ACTION_VIEW, request.url))
@@ -160,27 +169,83 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
                     }
                 }
             },
-            update = { web -> web.loadDataWithBaseURL(it.link, html, "text/html", "utf-8", null) },
+            update = { web ->
+                web.setBackgroundColor(android.graphics.Color.parseColor(colors.bg))
+                web.loadDataWithBaseURL(it.link, html, "text/html", "utf-8", null)
+            },
         )
         }
     }
+    if (showReader) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showReader = false },
+            title = { Text("Affichage de l'article") },
+            text = {
+                Column {
+                    Text("Taille du texte : $textSize", style = MaterialTheme.typography.titleSmall)
+                    Slider(
+                        value = textSize.toFloat(),
+                        onValueChange = { v -> textSize = v.toInt(); readerPrefs.edit().putInt("size", textSize).apply() },
+                        valueRange = 13f..28f,
+                        steps = 14,
+                    )
+                    Text("Police", style = MaterialTheme.typography.titleSmall)
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                        listOf(false to "Sans serif", true to "Avec serif").forEach { (value, label) ->
+                            androidx.compose.material3.FilterChip(
+                                selected = serif == value,
+                                onClick = { serif = value; readerPrefs.edit().putBoolean("serif", value).apply() },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                    Text("Fond", style = MaterialTheme.typography.titleSmall)
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                        listOf("auto" to "Auto", "light" to "Clair", "sepia" to "Sépia", "dark" to "Sombre").forEach { (value, label) ->
+                            androidx.compose.material3.FilterChip(
+                                selected = readerTheme == value,
+                                onClick = { readerTheme = value; readerPrefs.edit().putString("theme", value).apply() },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { showReader = false }) { Text("Fermer") } },
+        )
+    }
 }
 
-private fun articleHtml(item: ItemWithFeed, dark: Boolean): String {
-    val fg = if (dark) "#E2E3DD" else "#1A1C19"
-    val link = if (dark) "#81C784" else "#2E7D32"
+private class ReaderColors(val bg: String, val fg: String, val link: String)
+
+private fun readerColors(theme: String, systemDark: Boolean): ReaderColors = when (if (theme == "auto") (if (systemDark) "dark" else "light") else theme) {
+    "sepia" -> ReaderColors("#F4ECD8", "#3B2F1E", "#8B4513")
+    "dark" -> ReaderColors("#121411", "#E2E3DD", "#81C784")
+    else -> ReaderColors("#FBFDF8", "#1A1C19", "#2E7D32")
+}
+
+/** Durée de lecture estimée, à 230 mots par minute. */
+private fun readingMinutes(html: String?): Int {
+    val words = fr.bindzem.data.FeedParser.plainText(html ?: "").split(Regex("\\s+")).count { it.isNotBlank() }
+    return maxOf(1, (words + 229) / 230)
+}
+
+private fun articleHtml(item: ItemWithFeed, colors: ReaderColors, textSize: Int, serif: Boolean): String {
+    val fg = colors.fg
+    val link = colors.link
+    val font = if (serif) "Georgia, 'Noto Serif', serif" else "sans-serif"
     val title = item.title.replace("<", "&lt;")
     return """
         <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
-          body { color: $fg; font-family: sans-serif; font-size: 17px; line-height: 1.6; padding: 4px 16px 32px; }
+          body { background: ${colors.bg}; color: $fg; font-family: $font; font-size: ${textSize}px; line-height: 1.6; padding: 4px 16px 32px; }
           a { color: $link; }
           img, video, iframe { max-width: 100%; height: auto; }
-          h1 { font-size: 24px; line-height: 1.3; }
+          h1 { font-size: 1.4em; line-height: 1.3; }
           .meta { opacity: .7; font-size: 14px; }
         </style></head><body>
         <h1>$title</h1>
-        <div class="meta">${item.feedTitle.replace("<", "&lt;")}</div>
+        <div class="meta">${item.feedTitle.replace("<", "&lt;")} · ${readingMinutes(item.content)} min de lecture</div>
         ${item.content ?: "<p>Pas de contenu dans le flux. Ouvre l'article dans le navigateur.</p>"}
         </body></html>
     """.trimIndent()

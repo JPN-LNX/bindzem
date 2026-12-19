@@ -64,7 +64,20 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(SKIP_MS)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
-        session = MediaSession.Builder(this, PodcastSkipPlayer(player)).build()
+        val skipPlayer = PodcastSkipPlayer(player)
+        session = MediaSession.Builder(this, skipPlayer).build()
+        currentPlayer = skipPlayer
+        // Widget d'écran d'accueil : suit le titre et l'état lecture / pause.
+        player.addListener(object : Player.Listener {
+            override fun onEvents(p: Player, events: Player.Events) {
+                if (events.containsAny(
+                        Player.EVENT_MEDIA_METADATA_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                        Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_TIMELINE_CHANGED,
+                    )
+                ) PlayerWidget.refresh(this@PlaybackService, skipPlayer)
+            }
+        })
+        PlayerWidget.refresh(this, skipPlayer)
         handler.post(sponsorTick)
     }
 
@@ -174,6 +187,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        currentPlayer = null
+        PlayerWidget.refresh(this, null)
         handler.removeCallbacks(sponsorTick)
         background.shutdown()
         session?.run {
@@ -186,5 +201,9 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         const val SKIP_MS = 30_000L
+
+        /** Lecteur du service en marche (null s'il est arrêté) : utilisé par le widget. */
+        @Volatile
+        var currentPlayer: Player? = null
     }
 }
