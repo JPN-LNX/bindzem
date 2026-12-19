@@ -99,7 +99,20 @@ class Repository(context: Context) {
 
     /** Résultat d'un ajout : le flux créé, ou un message d'erreur. */
     /** Résultat de recherche en ligne : [url] est passée telle quelle à [addFeed]. */
-    data class SearchHit(val title: String, val subtitle: String, val url: String, val imageUrl: String?, val type: String)
+    data class SearchHit(
+        val title: String,
+        val subtitle: String,
+        val url: String,
+        val imageUrl: String?,
+        val type: String,
+        val subscribed: Boolean = false,
+    )
+
+    /** Clé de comparaison d'adresses : identifiant de chaîne YouTube, sinon adresse sans protocole, www ni / final. */
+    private fun feedKey(url: String): String {
+        Regex("(?:UC|UULF)([\\w-]{22})").find(url)?.let { return "yt:" + it.groupValues[1] }
+        return url.trim().lowercase().substringAfter("://").removePrefix("www.").trimEnd('/')
+    }
 
     /**
      * Recherche de nouveaux flux par mots-clés : podcasts dans l'annuaire Apple (iTunes Search, sans clé)
@@ -138,7 +151,13 @@ class Repository(context: Context) {
                     }
                 }.getOrDefault(emptyList())
             }
-            podcasts.await() + channels.await()
+            val feeds = dao.allFeeds()
+            val keys = feeds.flatMap { listOfNotNull(it.url, it.siteUrl) }.map(::feedKey).toSet()
+            val titles = feeds.map { it.type to it.title.trim().lowercase() }.toSet()
+            (podcasts.await() + channels.await()).map { h ->
+                val known = feedKey(h.url) in keys || (h.type to h.title.trim().lowercase()) in titles
+                if (known) h.copy(subscribed = true) else h
+            }
         }
     }
 

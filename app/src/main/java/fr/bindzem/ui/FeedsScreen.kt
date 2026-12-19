@@ -327,7 +327,7 @@ fun OnlineSearchDialog(vm: MainViewModel, query: String, onClose: () -> Unit) {
                             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                 Text(hit.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 val st = state[hit.url]
-                                val sub = if (st != null && st != "busy" && st != "done") st else hit.subtitle
+                                val sub = if (st != null && st != "busy" && st != "done") st else if (hit.subscribed) "Déjà abonné · ${hit.subtitle}" else hit.subtitle
                                 Text(
                                     sub,
                                     style = MaterialTheme.typography.bodySmall,
@@ -336,7 +336,7 @@ fun OnlineSearchDialog(vm: MainViewModel, query: String, onClose: () -> Unit) {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            when (state[hit.url]) {
+                            when (if (hit.subscribed) "done" else state[hit.url]) {
                                 "busy" -> CircularProgressIndicator(Modifier.size(24.dp))
                                 "done" -> Icon(Icons.Filled.CheckCircle, "Abonné", tint = MaterialTheme.colorScheme.primary)
                                 else -> IconButton(onClick = {
