@@ -78,13 +78,22 @@ import fr.bindzem.playback.PlaybackState
 import kotlinx.coroutines.launch
 
 /** Partage un élément : le menu de partage d'Android, où Signal apparaît parmi les choix. */
-fun shareItem(context: android.content.Context, item: ItemWithFeed) =
-    shareText(context, listOfNotNull(item.title, item.link).joinToString("\n"))
+/**
+ * Partage : titre, nom du flux et lien. Beaucoup de podcasts n'ont pas de page par épisode :
+ * on donne alors le lien YouTube ou le lien direct du fichier audio / vidéo, qui s'ouvre partout.
+ */
+fun shareItem(context: android.content.Context, item: ItemWithFeed) {
+    val url = item.link?.takeIf { it.startsWith("http") }
+        ?: item.youtubeId?.let { "https://www.youtube.com/watch?v=$it" }
+        ?: item.mediaUrl?.takeIf { it.startsWith("http") }
+    shareText(context, listOfNotNull("${item.title} (${item.feedTitle})", url).joinToString("\n"), item.title)
+}
 
-fun shareText(context: android.content.Context, text: String) {
+fun shareText(context: android.content.Context, text: String, subject: String? = null) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)
+        subject?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
     }
     context.startActivity(Intent.createChooser(send, "Partager"))
 }
