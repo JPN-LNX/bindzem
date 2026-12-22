@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Message affiché en bas de l'écran, avec une action facultative (ex. « Annuler »). */
-data class UiMessage(val text: String, val actionLabel: String? = null, val action: (() -> Unit)? = null, val long: Boolean = false)
+data class UiMessage(val text: String, val actionLabel: String? = null, val long: Boolean = false, val action: (() -> Unit)? = null)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val bz = app as BindZemApp
@@ -80,7 +80,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             refreshing = false
             feedErrors = errors
             if (errors.isNotEmpty()) {
-                say(UiMessage("$count nouveauté(s) · ${errors.size} flux en erreur", "Voir", { showFeedErrors = true }, long = true))
+                say(UiMessage("$count nouveauté(s) · ${errors.size} flux en erreur", "Voir", long = true) { showFeedErrors = true })
             } else {
                 say(UiMessage(if (count == 0) "Rien de neuf" else "$count nouveauté(s)"))
             }
