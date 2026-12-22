@@ -2,6 +2,7 @@ package fr.bindzem.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalFocusManager
 import fr.bindzem.data.Repository
+import kotlinx.coroutines.launch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -239,9 +241,86 @@ fun AddFeedDialog(vm: MainViewModel, prefill: String, onClose: () -> Unit) {
     )
 }
 
+/** Flux en erreur à la dernière actualisation : raison, et un appui ouvre les options (adresse, désabonnement). */
+@Composable
+fun FeedErrorsDialog(vm: MainViewModel, onClose: () -> Unit) {
+    val feeds by vm.feeds.collectAsState()
+    var open by remember { mutableStateOf<Feed?>(null) }
+    open?.let { f ->
+        val current = feeds.firstOrNull { it.id == f.id }
+        if (current != null) {
+            FeedOptionsDialog(vm, current) { open = null }
+            return
+        }
+    }
+    // Les flux supprimés entre-temps disparaissent de la liste.
+    val errors = vm.feedErrors.filter { e -> feeds.any { it.id == e.feed.id } }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Flux en erreur") },
+        text = {
+            if (errors.isEmpty()) Text("Plus aucun flux en erreur.")
+            else LazyColumn(Modifier.heightIn(max = 480.dp)) {
+                listItems(errors, key = { it.feed.id }) { e ->
+                    Column(
+                        Modifier.fillMaxWidth().clickable { open = e.feed }.padding(vertical = 8.dp),
+                    ) {
+                        Text(e.feed.title, style = MaterialTheme.typography.titleSmall)
+                        Text(e.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Text(e.feed.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    HorizontalDivider()
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } },
+    )
+}
+
+/** Changer l'adresse d'un flux (flux qui a déménagé) : l'appli vérifie qu'elle donne bien un flux. */
+@Composable
+fun ChangeFeedUrlDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
+    var url by remember { mutableStateOf(feed.url) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        title = { Text("Modifier l'adresse") },
+        text = {
+            Column {
+                Text("Nouvelle adresse du flux, ou du site : l'appli y cherchera le flux.", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = url, onValueChange = { url = it; error = null }, enabled = !busy,
+                    isError = error != null, supportingText = { error?.let { Text(it) } },
+                )
+                if (busy) CircularProgressIndicator(Modifier.padding(top = 8.dp).size(24.dp))
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy && url.isNotBlank(), onClick = {
+                busy = true
+                scope.launch {
+                    val err = vm.changeFeedUrl(feed, url)
+                    busy = false
+                    if (err == null) onClose() else error = err
+                }
+            }) { Text("Enregistrer") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Annuler") } },
+    )
+}
+
 @Composable
 fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
+    var editUrl by remember { mutableStateOf(false) }
+    if (editUrl) {
+        ChangeFeedUrlDialog(vm, feed) { editUrl = false }
+        return
+    }
+    val error = vm.feedErrors.firstOrNull { it.feed.id == feed.id }
     if (confirmDelete) {
         ConfirmDelete(
             "Désabonnement de « ${feed.title} » : l'abonnement et tous ses éléments seront retirés de l'appli.",
@@ -295,7 +374,9 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                error?.let { Text("Erreur : ${it.reason}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 Text(feed.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                TextButton(onClick = { editUrl = true }, contentPadding = PaddingValues(0.dp)) { Text("Modifier l'adresse") }
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } },

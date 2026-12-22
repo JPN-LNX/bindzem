@@ -169,10 +169,12 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
 
     LaunchedEffect(Unit) {
         vm.messages.collect { msg ->
-            val r = snackbar.showSnackbar(msg.text, msg.actionLabel, duration = SnackbarDuration.Short)
+            val r = snackbar.showSnackbar(msg.text, msg.actionLabel, duration = if (msg.long) SnackbarDuration.Long else SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) msg.action?.invoke()
         }
     }
+
+    if (vm.showFeedErrors) FeedErrorsDialog(vm) { vm.showFeedErrors = false }
 
     BackHandler(enabled = overlay != null || openFeed != null || musicDetail != null || musicMode || socialMode || tab != Tab.HOME) {
         when {

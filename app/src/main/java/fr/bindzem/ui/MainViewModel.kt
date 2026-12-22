@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Message affiché en bas de l'écran, avec une action facultative (ex. « Annuler »). */
-data class UiMessage(val text: String, val actionLabel: String? = null, val action: (() -> Unit)? = null)
+data class UiMessage(val text: String, val actionLabel: String? = null, val action: (() -> Unit)? = null, val long: Boolean = false)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val bz = app as BindZemApp
@@ -47,6 +47,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var refreshing by mutableStateOf(false)
         private set
+
+    /** Flux en erreur à la dernière actualisation ; [showFeedErrors] ouvre leur liste (bouton « Voir »). */
+    var feedErrors by mutableStateOf<List<Repository.FeedError>>(emptyList())
+        private set
+    var showFeedErrors by mutableStateOf(false)
+
+    suspend fun changeFeedUrl(feed: Feed, url: String): String? {
+        val err = repo.changeFeedUrl(feed, url)
+        if (err == null) {
+            feedErrors = feedErrors.filter { it.feed.id != feed.id }
+            say(UiMessage("Adresse mise à jour : ${feed.title}"))
+        }
+        return err
+    }
     var importProgress by mutableStateOf<String?>(null)
         private set
 
@@ -64,12 +78,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val (count, errors) = repo.refreshAll()
             repo.dedupeQueue()
             refreshing = false
-            val text = when {
-                errors.isNotEmpty() -> "$count nouveauté(s) · ${errors.size} flux en erreur"
-                count == 0 -> "Rien de neuf"
-                else -> "$count nouveauté(s)"
+            feedErrors = errors
+            if (errors.isNotEmpty()) {
+                say(UiMessage("$count nouveauté(s) · ${errors.size} flux en erreur", "Voir", { showFeedErrors = true }, long = true))
+            } else {
+                say(UiMessage(if (count == 0) "Rien de neuf" else "$count nouveauté(s)"))
             }
-            say(UiMessage(text))
         }
     }
 

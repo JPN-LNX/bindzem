@@ -242,8 +242,49 @@ class Repository(context: Context) {
         durationSec = durationSec,
     )
 
+    /** Flux qui n'a pas pu être actualisé, avec la raison en clair. */
+    data class FeedError(val feed: Feed, val reason: String)
+
+    private fun explain(e: Exception): String {
+        val m = e.message.orEmpty()
+        return when {
+            e is java.net.UnknownHostException -> "Site introuvable : adresse disparue, ou pas de connexion"
+            e is java.net.SocketTimeoutException -> "Le site ne répond pas (délai dépassé)"
+            e is javax.net.ssl.SSLException -> "Connexion sécurisée refusée par le site"
+            m.contains("HTTP 404") || m.contains("HTTP 410") -> "Flux introuvable (${m.substringAfter("HTTP ")}) : il a sans doute changé d'adresse ou n'existe plus"
+            m.contains("HTTP 401") || m.contains("HTTP 403") -> "Accès refusé par le site (${m.substringAfter("HTTP ")})"
+            m.contains("HTTP 5") -> "Le site est en panne (${m.substringAfter("HTTP ")}), réessaie plus tard"
+            m.contains("HTTP 429") -> "Le site limite les requêtes (429), réessaie plus tard"
+            e is org.xmlpull.v1.XmlPullParserException -> "Ce qui est à cette adresse n'est plus un flux RSS valide"
+            m.isNotBlank() -> m
+            else -> e.javaClass.simpleName
+        }
+    }
+
+    /**
+     * Nouvelle adresse pour un flux (ex. flux qui a déménagé) : elle doit donner un flux valide,
+     * sinon on cherche le flux sur la page. Renvoie un message d'erreur, ou null si c'est bon.
+     */
+    suspend fun changeFeedUrl(feed: Feed, input: String): String? = withContext(Dispatchers.IO) {
+        try {
+            var url = normalize(input)
+            var (finalUrl, bytes) = fetch(url)
+            if (!looksLikeFeed(bytes)) {
+                url = discoverFeed(finalUrl, String(bytes)) ?: return@withContext "Aucun flux RSS trouvé à cette adresse"
+                bytes = fetch(url).second
+            }
+            val parsed = FeedParser.parse(ByteArrayInputStream(bytes))
+            dao.feedByUrl(url)?.let { if (it.id != feed.id) return@withContext "Tu es déjà abonné à ce flux : ${it.title}" }
+            dao.updateFeed(feed.copy(url = url, lastRefresh = System.currentTimeMillis()))
+            dao.insertItems(parsed.items.map { it.toItem(feed.id) })
+            null
+        } catch (e: Exception) {
+            explain(e)
+        }
+    }
+
     /** Rafraîchit tous les flux (6 à la fois). Renvoie le nombre de nouveaux éléments et les erreurs. */
-    suspend fun refreshAll(): Pair<Int, List<String>> = withContext(Dispatchers.IO) {
+    suspend fun refreshAll(): Pair<Int, List<FeedError>> = withContext(Dispatchers.IO) {
         val feeds = dao.allFeeds()
         val sem = Semaphore(6)
         val results = coroutineScope {
@@ -275,7 +316,7 @@ class Repository(context: Context) {
                             )
                             ids.count { it > 0 } to null
                         } catch (e: Exception) {
-                            0 to "${feed.title} : ${e.message}"
+                            0 to FeedError(feed, explain(e))
                         }
                     }
                 }
