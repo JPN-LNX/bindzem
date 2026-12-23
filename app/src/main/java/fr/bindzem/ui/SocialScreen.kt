@@ -1,6 +1,5 @@
 package fr.bindzem.ui
 
-import android.content.Intent
 import android.net.Uri
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
@@ -100,7 +99,7 @@ fun SocialScreen(vm: MainViewModel) {
                         items(accounts, key = { it.id }) { a ->
                             Column(
                                 Modifier.widthIn(max = 72.dp).combinedClickable(
-                                    onClick = { (a.siteUrl ?: a.url.removeSuffix(".rss").removeSuffix("/rss")).let { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } },
+                                    onClick = { (a.siteUrl ?: a.url.removeSuffix(".rss").removeSuffix("/rss")).let { openLink(context, Uri.parse(it)) } },
                                     onLongClick = { toDelete = a },
                                 ),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -127,7 +126,7 @@ fun SocialScreen(vm: MainViewModel) {
                 items(posts, key = { it.id }) { p ->
                     Row(
                         Modifier.fillMaxWidth().combinedClickable(onClick = {
-                            p.link?.let { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                            p.link?.let { openLink(context, Uri.parse(it)) }
                         }).padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         AsyncImage(

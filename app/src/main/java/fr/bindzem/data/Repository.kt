@@ -108,6 +108,9 @@ class Repository(context: Context) {
         val subscribed: Boolean = false,
     )
 
+    /** Résultats de la recherche en ligne. [failed] : sources qui n'ont pas répondu (pas de connexion, panne). */
+    data class SearchResult(val hits: List<SearchHit>, val failed: List<String>)
+
     /** Clé de comparaison d'adresses : identifiant de chaîne YouTube, sinon adresse sans protocole, www ni / final. */
     private fun feedKey(url: String): String {
         Regex("(?:UC|UULF)([\\w-]{22})").find(url)?.let { return "yt:" + it.groupValues[1] }
@@ -118,7 +121,7 @@ class Repository(context: Context) {
      * Recherche de nouveaux flux par mots-clés : podcasts dans l'annuaire Apple (iTunes Search, sans clé)
      * et chaînes YouTube (NewPipeExtractor). Les deux recherches tournent en parallèle ; si l'une échoue, l'autre reste.
      */
-    suspend fun searchFeeds(query: String): List<SearchHit> = withContext(Dispatchers.IO) {
+    suspend fun searchFeeds(query: String): SearchResult = withContext(Dispatchers.IO) {
         coroutineScope {
             val podcasts = async {
                 runCatching {
@@ -136,7 +139,7 @@ class Repository(context: Context) {
                             type = FeedType.AUDIO,
                         )
                     }
-                }.getOrDefault(emptyList())
+                }
             }
             val channels = async {
                 runCatching {
@@ -149,15 +152,18 @@ class Repository(context: Context) {
                             type = FeedType.VIDEO,
                         )
                     }
-                }.getOrDefault(emptyList())
+                }
             }
             val feeds = dao.allFeeds()
             val keys = feeds.flatMap { listOfNotNull(it.url, it.siteUrl) }.map(::feedKey).toSet()
             val titles = feeds.map { it.type to it.title.trim().lowercase() }.toSet()
-            (podcasts.await() + channels.await()).map { h ->
+            val p = podcasts.await()
+            val c = channels.await()
+            val hits = (p.getOrDefault(emptyList()) + c.getOrDefault(emptyList())).map { h ->
                 val known = feedKey(h.url) in keys || (h.type to h.title.trim().lowercase()) in titles
                 if (known) h.copy(subscribed = true) else h
             }
+            SearchResult(hits, listOfNotNull("podcasts".takeIf { p.isFailure }, "chaînes YouTube".takeIf { c.isFailure }))
         }
     }
 
@@ -187,11 +193,11 @@ class Repository(context: Context) {
                 finalUrl = r.first
                 bytes = r.second
             }
-            var parsed = FeedParser.parse(ByteArrayInputStream(bytes))
+            var parsed = FeedParser.parse(ByteArrayInputStream(bytes), finalUrl)
             // Chaîne YouTube : on suit la liste sans Shorts, en gardant le nom de la chaîne.
             youtubeLongFormUrl(url)?.let { longUrl ->
                 try {
-                    val long = FeedParser.parse(ByteArrayInputStream(fetch(longUrl).second))
+                    val long = FeedParser.parse(ByteArrayInputStream(fetch(longUrl).second), longUrl)
                     dao.feedByUrl(longUrl)?.let { return@withContext AddResult.Exists(it) }
                     parsed = parsed.copy(items = long.items)
                     url = longUrl
@@ -271,9 +277,11 @@ class Repository(context: Context) {
             var (finalUrl, bytes) = fetch(url)
             if (!looksLikeFeed(bytes)) {
                 url = discoverFeed(finalUrl, String(bytes)) ?: return@withContext "Aucun flux RSS trouvé à cette adresse"
-                bytes = fetch(url).second
+                val r = fetch(url)
+                finalUrl = r.first
+                bytes = r.second
             }
-            val parsed = FeedParser.parse(ByteArrayInputStream(bytes))
+            val parsed = FeedParser.parse(ByteArrayInputStream(bytes), finalUrl)
             dao.feedByUrl(url)?.let { if (it.id != feed.id) return@withContext "Tu es déjà abonné à ce flux : ${it.title}" }
             dao.updateFeed(feed.copy(url = url, lastRefresh = System.currentTimeMillis()))
             dao.insertItems(parsed.items.map { it.toItem(feed.id) })
@@ -301,8 +309,8 @@ class Repository(context: Context) {
                                 } catch (_: Exception) {
                                 }
                             }
-                            val (_, bytes) = fetch(feedUrl)
-                            val parsed = FeedParser.parse(ByteArrayInputStream(bytes))
+                            val (finalUrl, bytes) = fetch(feedUrl)
+                            val parsed = FeedParser.parse(ByteArrayInputStream(bytes), finalUrl)
                             val ids = dao.insertItems(parsed.items.map { it.toItem(feed.id) })
                             val newType = if (feed.typeLocked) feed.type else detectType(parsed)
                             dao.updateFeed(

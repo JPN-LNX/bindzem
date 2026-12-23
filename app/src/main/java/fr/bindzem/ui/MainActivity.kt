@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -229,7 +230,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     }
     musicDetail?.let { d ->
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
-            if (playback.active) AppMiniPlayer(vm, playback, onOpen = { overlay = Overlay.Player })
+            if (playback.active) Box(Modifier.navigationBarsPadding()) { AppMiniPlayer(vm, playback, onOpen = { overlay = Overlay.Player }) }
         }) { p ->
             Box(Modifier.padding(p)) {
                 MusicDetailScreen(vm, d, onBack = { musicDetail = null })
@@ -324,7 +325,8 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                         overlay = if (playback.isVideo) Overlay.Video else Overlay.Player
                     })
                 }
-                if (socialMode) Unit else if (musicMode) NavigationBar {
+                // Pas de barre d'onglets en mode Social : on garde la place de la barre de navigation du téléphone.
+                if (socialMode) Spacer(Modifier.navigationBarsPadding()) else if (musicMode) NavigationBar {
                     MusicTab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = musicTab == t,
