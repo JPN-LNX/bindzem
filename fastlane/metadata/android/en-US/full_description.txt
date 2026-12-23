@@ -1,0 +1,23 @@
+BindZem brings your news feeds (RSS and Atom), podcasts and YouTube channels together in a single app. No account, no ads, no tracking. The interface is in French only.
+
+<b>Sort with a swipe</b>
+The home screen shows everything new. Swipe left to add an item to the playlist, right to dismiss it.
+
+<b>Read</b>
+• Clean article view, which loads the full article when the feed only has a summary
+• Adjustable text size, font and background (light, sepia, dark)
+
+<b>Listen and watch</b>
+• Background playback, 30-second skips and continuous play
+• YouTube videos as audio only or with the picture, with sponsored segments skipped using SponsorBlock
+• Favourites are downloaded for offline listening
+• Home screen widget
+• Player for the music on your phone
+
+<b>Follow</b>
+• Add a feed, website or channel by address, or search for podcasts and channels
+• Mastodon and Bluesky accounts
+• Import from OPML, NewPipe, AntennaPod and Google Takeout, export to OPML
+
+<b>Services contacted</b>
+The app connects to the sites of the feeds you follow. It contacts YouTube and SponsorBlock for videos, and Apple's podcast directory when you run an online search.

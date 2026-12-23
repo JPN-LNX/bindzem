@@ -1,0 +1,5 @@
+• Les flux et épisodes en http:// fonctionnent
+• Un lien incomplet dans un article ne fait plus planter l'appli
+• Le bouton + de l'écran Social n'est plus caché
+• La recherche en ligne signale une connexion absente
+• Réglages de lecture : « Sombre » s'affiche en entier

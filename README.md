@@ -4,7 +4,15 @@ Une seule appli Android pour les flux d'actualité (RSS), les podcasts et les ch
 
 ## Télécharger l'APK
 
-Chaque envoi de code sur `main` lance une compilation (onglet **Actions**). L'APK est publié dans **Releases** (`BindZem-<numéro>.apk`) et dans l'artefact `BindZem-apk` de la compilation.
+L'APK de chaque version est dans **Releases** (`BindZem-<version>.apk`). Chaque envoi de code lance aussi une compilation (onglet **Actions**), dont l'APK est dans l'artefact `BindZem-apk`.
+
+## Publier une version
+
+1. Dans `app/build.gradle.kts`, augmenter `versionCode` (toujours plus grand que le précédent) et `versionName`.
+2. Ajouter les nouveautés, en 500 caractères au plus, dans `fastlane/metadata/android/fr-FR/changelogs/<versionCode>.txt` et dans le même fichier sous `en-US`.
+3. Envoyer sur `main` : la compilation crée le tag `v<versionName>` et publie l'APK. Sans changement de `versionName`, rien n'est publié.
+
+La fiche de l'appli (textes, icône, captures d'écran) est dans `fastlane/metadata/android/`.
 
 ## Ce que fait la version 0.1
 
@@ -37,4 +45,4 @@ Le cahier des charges complet : https://claude.ai/artifact/11GacbU1yEDMqoTsspT3d
 
 ## Licence
 
-GPL-3.0 (requise par NewPipeExtractor, qui sera intégré).
+GPL-3.0 (requise par NewPipeExtractor).

@@ -1,0 +1,5 @@
+• Feeds and episodes served over http:// now work
+• An incomplete link in an article no longer crashes the app
+• The + button on the Social screen is no longer hidden
+• Online search now reports a missing connection
+• Reading settings: the "Sombre" (dark) option is no longer cut off

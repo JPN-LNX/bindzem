@@ -36,8 +36,22 @@ jobs:
           BINDZEM_KEYSTORE_PASSWORD: ${{ secrets.BINDZEM_KEYSTORE_PASSWORD }}
         run: ./gradlew :app:assembleRelease --stacktrace
 
-      - name: Renommer l'APK
-        run: cp app/build/outputs/apk/release/app-release.apk "BindZem-${{ github.run_number }}.apk"
+      - name: Lire la version et renommer l'APK
+        id: version
+        run: |
+          name=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          code=$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' app/build.gradle.kts)
+          test -n "$name" && test -n "$code"
+          cp app/build/outputs/apk/release/app-release.apk "BindZem-$name.apk"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          # Une version déjà publiée n'est jamais remplacée : il faut changer son numéro.
+          if git ls-remote --exit-code --tags origin "refs/tags/v$name" > /dev/null; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::La version $name existe déjà : pas de nouvelle publication."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            cp "fastlane/metadata/android/fr-FR/changelogs/$code.txt" notes.txt
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -45,9 +59,11 @@ jobs:
           path: BindZem-*.apk
 
       - name: Publier une release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.version.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: BindZem 0.7.${{ github.run_number }}
+          tag_name: v${{ steps.version.outputs.name }}
+          target_commitish: ${{ github.sha }}
+          name: BindZem ${{ steps.version.outputs.name }}
+          body_path: notes.txt
           files: BindZem-*.apk
