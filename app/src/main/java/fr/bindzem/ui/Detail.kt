@@ -98,7 +98,16 @@ fun shareText(context: android.content.Context, text: String, subject: String? =
     context.startActivity(Intent.createChooser(send, "Partager"))
 }
 
-@kotlin.OptIn(ExperimentalMaterial3Api::class)
+/** Ouvre un lien dans le navigateur (ou l'appli adaptée). Un lien incomplet ou inconnu affiche un message au lieu de planter. */
+fun openLink(context: android.content.Context, uri: Uri) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+    } catch (_: Exception) {
+        android.widget.Toast.makeText(context, "Impossible d'ouvrir ce lien", android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+@kotlin.OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -149,7 +158,7 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
                         }
                         IconButton(onClick = { shareItem(context, it) }) { Icon(Icons.Outlined.Share, "Partager") }
                         it.link?.let { link ->
-                            IconButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }) {
+                            IconButton(onClick = { openLink(context, Uri.parse(link)) }) {
                                 Icon(Icons.Outlined.OpenInBrowser, "Ouvrir dans le navigateur")
                             }
                         }
@@ -172,7 +181,7 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
                     setBackgroundColor(android.graphics.Color.parseColor(colors.bg))
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                            openLink(ctx, request.url)
                             return true
                         }
                     }
@@ -209,7 +218,7 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
                         }
                     }
                     Text("Fond", style = MaterialTheme.typography.titleSmall)
-                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                         listOf("auto" to "Auto", "light" to "Clair", "sepia" to "Sépia", "dark" to "Sombre").forEach { (value, label) ->
                             androidx.compose.material3.FilterChip(
                                 selected = readerTheme == value,

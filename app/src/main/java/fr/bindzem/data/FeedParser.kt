@@ -30,7 +30,8 @@ data class ParsedItem(
 /** Lit les flux RSS 2.0 et Atom, y compris les extensions iTunes, Media RSS et YouTube. */
 object FeedParser {
 
-    fun parse(input: InputStream): ParsedFeed {
+    /** [feedUrl] : adresse du flux, pour compléter les liens relatifs (« /article.html »). */
+    fun parse(input: InputStream, feedUrl: String): ParsedFeed {
         val p = Xml.newPullParser()
         p.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
         p.setInput(input, null)
@@ -79,7 +80,7 @@ object FeedParser {
             } else if (event == XmlPullParser.END_TAG) {
                 val name = p.name.lowercase(Locale.ROOT)
                 if ((name == "item" || name == "entry") && cur != null) {
-                    toItem(cur)?.let { items.add(it) }
+                    toItem(cur, resolve(feedUrl, siteUrl) ?: feedUrl)?.let { items.add(it) }
                     cur = null
                 } else if (name == "image") {
                     depthInImage = false
@@ -88,7 +89,7 @@ object FeedParser {
             event = p.next()
         }
         if (items.any { it.youtubeId != null }) isYoutube = true
-        return ParsedFeed(feedTitle.ifEmpty { "Sans titre" }, siteUrl, feedImage, items, isYoutube)
+        return ParsedFeed(feedTitle.ifEmpty { "Sans titre" }, resolve(feedUrl, siteUrl), feedImage, items, isYoutube)
     }
 
     private fun readItemTag(p: XmlPullParser, name: String, cur: MutableMap<String, String?>) {
@@ -140,7 +141,17 @@ object FeedParser {
         }
     }
 
-    private fun toItem(m: Map<String, String?>): ParsedItem? {
+    /** Adresse complète d'un lien, ou le lien tel quel s'il ne peut pas être complété. */
+    private fun resolve(base: String, link: String?): String? = when {
+        link.isNullOrBlank() -> null
+        else -> try {
+            java.net.URL(java.net.URL(base), link).toString()
+        } catch (_: java.net.MalformedURLException) {
+            link
+        }
+    }
+
+    private fun toItem(m: Map<String, String?>, baseUrl: String): ParsedItem? {
         // Mastodon et Bluesky : pas de titre, on prend le début du texte.
         val title = m["title"]?.takeIf { it.isNotBlank() }
             ?: m["content"]?.let { plainText(it) }?.takeIf { it.isNotBlank() }?.let { if (it.length > 140) it.take(140).trimEnd() + "…" else it }
@@ -156,7 +167,7 @@ object FeedParser {
         return ParsedItem(
             guid = guid,
             title = title,
-            link = m["link"] ?: youtubeId?.let { "https://www.youtube.com/watch?v=$it" },
+            link = resolve(baseUrl, m["link"]) ?: youtubeId?.let { "https://www.youtube.com/watch?v=$it" },
             content = m["content"],
             pubDate = parseDate(m["date"]),
             mediaUrl = mediaUrl.takeIf { isMedia },

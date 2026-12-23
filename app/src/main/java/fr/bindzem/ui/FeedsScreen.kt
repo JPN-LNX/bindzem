@@ -387,18 +387,28 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
 /** Résultats de la recherche en ligne : podcasts (annuaire Apple) et chaînes YouTube, avec abonnement en un appui. */
 @Composable
 fun OnlineSearchDialog(vm: MainViewModel, query: String, onClose: () -> Unit) {
-    var hits by remember { mutableStateOf<List<Repository.SearchHit>?>(null) }
+    var result by remember { mutableStateOf<Repository.SearchResult?>(null) }
     val state = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() } // url -> busy / done / message d'erreur
-    LaunchedEffect(query) { hits = vm.searchFeeds(query) }
+    LaunchedEffect(query) { result = vm.searchFeeds(query) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("« $query »", maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
-            val list = hits
+            val list = result?.hits
+            val failed = result?.failed.orEmpty()
             when {
                 list == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                list.isEmpty() && failed.size == 2 -> Text("La recherche n'a pas abouti. Vérifie ta connexion Internet, puis réessaie.")
+                list.isEmpty() && failed.isNotEmpty() -> Text("Aucun résultat, mais la recherche de ${failed.first()} n'a pas répondu. Réessaie plus tard.")
                 list.isEmpty() -> Text("Aucun résultat. Pour un site ou un blog, colle son adresse avec le bouton +.")
                 else -> LazyColumn(Modifier.heightIn(max = 480.dp)) {
+                    if (failed.isNotEmpty()) item {
+                        Text(
+                            "La recherche de ${failed.first()} n'a pas répondu.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                     listItems(list, key = { it.url }) { hit ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.secondaryContainer)) {
