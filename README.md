@@ -40,6 +40,8 @@ La fiche de l'appli (textes, icône, captures d'écran) est dans `fastlane/metad
 
 - Interface en huit langues : français, anglais, espagnol, arabe (de droite à gauche), russe, chinois simplifié, hindi et japonais. Choix au premier lancement, puis dans le menu ⋮ > Langue (et dans les réglages d'Android 13 et plus).
 - Une langue non traduite affiche l'anglais.
+- Démarrage plus rapide des podcasts : l'adresse finale du fichier est retenue après ses redirections, et cherchée dès l'ouverture de la présentation. Un cercle tourne autour du bouton pendant le chargement.
+- Pause quand une autre appli joue un son sans prévenir Android (réglage dans le menu ⋮). Une vidéo muette peut aussi la déclencher.
 
 ### Traduire
 

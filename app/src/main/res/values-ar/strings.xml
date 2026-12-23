@@ -26,6 +26,7 @@
     <string name="quoted">«%s»</string>
     <string name="untitled">بلا عنوان</string>
     <string name="delete_question">هل تريد الحذف؟</string>
+    <string name="pause_for_others">إيقاف مؤقت عند تشغيل صوت في تطبيق آخر</string>
     <string name="language">اللغة</string>
     <string name="language_choose">اختر لغتك</string>
     <string name="language_later">يمكنك تغييرها لاحقًا من القائمة ⋮.</string>

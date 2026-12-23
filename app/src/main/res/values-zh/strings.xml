@@ -26,6 +26,7 @@
     <string name="quoted">“%s”</string>
     <string name="untitled">无标题</string>
     <string name="delete_question">要删除吗？</string>
+    <string name="pause_for_others">其他应用播放声音时暂停</string>
     <string name="language">语言</string>
     <string name="language_choose">选择语言</string>
     <string name="language_later">之后可在 ⋮ 菜单中更改。</string>

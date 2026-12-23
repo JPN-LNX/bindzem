@@ -26,6 +26,7 @@
     <string name="quoted">“%s”</string>
     <string name="untitled">शीर्षक रहित</string>
     <string name="delete_question">मिटाएं?</string>
+    <string name="pause_for_others">दूसरे ऐप में आवाज़ चलने पर रोकें</string>
     <string name="language">भाषा</string>
     <string name="language_choose">अपनी भाषा चुनें</string>
     <string name="language_later">इसे बाद में ⋮ मेन्यू से बदला जा सकता है।</string>

@@ -35,8 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MoreVert
@@ -426,7 +424,7 @@ fun MiniPlayer(state: PlaybackState, onToggle: () -> Unit, onOpen: () -> Unit, e
                 }
                 extra?.invoke()
                 IconButton(onClick = onToggle) {
-                    Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play))
+                    PlayPauseIcon(state, 24.dp)
                 }
             }
             val progress = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f

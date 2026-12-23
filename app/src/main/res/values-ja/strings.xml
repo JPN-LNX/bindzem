@@ -26,6 +26,7 @@
     <string name="quoted">「%s」</string>
     <string name="untitled">無題</string>
     <string name="delete_question">削除しますか？</string>
+    <string name="pause_for_others">他のアプリの音声再生時に一時停止</string>
     <string name="language">言語</string>
     <string name="language_choose">言語を選択</string>
     <string name="language_later">あとで ⋮ メニューから変更できます。</string>

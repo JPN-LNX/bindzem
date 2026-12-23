@@ -26,6 +26,7 @@
     <string name="quoted">«%s»</string>
     <string name="untitled">Sin título</string>
     <string name="delete_question">¿Eliminar?</string>
+    <string name="pause_for_others">Pausar si otra app reproduce sonido</string>
     <string name="language">Idioma</string>
     <string name="language_choose">Elige tu idioma</string>
     <string name="language_later">Podrás cambiarlo después en el menú ⋮.</string>

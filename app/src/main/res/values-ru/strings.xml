@@ -26,6 +26,7 @@
     <string name="quoted">«%s»</string>
     <string name="untitled">Без названия</string>
     <string name="delete_question">Удалить?</string>
+    <string name="pause_for_others">Пауза, если звук включён в другом приложении</string>
     <string name="language">Язык</string>
     <string name="language_choose">Выберите язык</string>
     <string name="language_later">Его можно сменить позже в меню ⋮.</string>

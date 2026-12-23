@@ -329,7 +329,7 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
                     Icon(Icons.Filled.Replay30, stringResource(R.string.player_back_30), Modifier.size(36.dp), tint = BzRed)
                 }
                 FilledIconButton(onClick = { vm.player.togglePlay() }, modifier = Modifier.size(72.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = BzRed, contentColor = androidx.compose.ui.graphics.Color.White)) {
-                    Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play), Modifier.size(40.dp))
+                    PlayPauseIcon(state, 40.dp)
                 }
                 if (state.isMusic) IconButton(onClick = { vm.player.next() }, modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Filled.SkipNext, stringResource(R.string.player_next), Modifier.size(36.dp), tint = BzRed)
@@ -350,6 +350,22 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
                 }
             }
         }
+    }
+}
+
+/** Lecture ou pause ; pendant le chargement, un cercle tourne autour de « pause ». */
+@Composable
+fun PlayPauseIcon(state: PlaybackState, size: androidx.compose.ui.unit.Dp) {
+    val pause = state.isPlaying || state.isLoading
+    Box(contentAlignment = Alignment.Center) {
+        if (state.isLoading) androidx.compose.material3.CircularProgressIndicator(
+            Modifier.size(size * 1.4f), color = androidx.compose.material3.LocalContentColor.current, strokeWidth = 2.dp,
+        )
+        Icon(
+            if (pause) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            stringResource(if (state.isLoading) R.string.loading else if (pause) R.string.player_pause else R.string.player_play),
+            Modifier.size(size),
+        )
     }
 }
 

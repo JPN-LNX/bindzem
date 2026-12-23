@@ -15,6 +15,7 @@ import fr.bindzem.data.Feed
 import fr.bindzem.data.ItemStatus
 import fr.bindzem.data.ItemWithFeed
 import fr.bindzem.data.Repository
+import fr.bindzem.playback.PlaybackService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -102,6 +103,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         say(UiMessage(str(R.string.episode_deleted)))
     }
     fun deleteCurrentEpisode(item: ItemWithFeed) = deleteEpisode(item)
+
+    /** Présentation ouverte : on prépare la lecture pour que le son parte plus vite. */
+    fun warmUp(item: ItemWithFeed) {
+        if (item.listType == fr.bindzem.data.FeedType.NEWS || item.localPath != null) return
+        viewModelScope.launch(Dispatchers.IO) { PlaybackService.warmUp(item.mediaUrl, item.youtubeId) }
+    }
 
     fun reorder(ordered: List<ItemWithFeed>) = viewModelScope.launch { repo.reorderQueue(ordered) }
 

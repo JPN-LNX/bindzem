@@ -379,6 +379,7 @@ fun EpisodeWithMenu(
 @Composable
 fun EpisodeInfoSheet(vm: MainViewModel, item: ItemWithFeed, onPlay: (() -> Unit)? = null, onClose: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    if (onPlay != null) androidx.compose.runtime.LaunchedEffect(item.id) { vm.warmUp(item) }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             item {
