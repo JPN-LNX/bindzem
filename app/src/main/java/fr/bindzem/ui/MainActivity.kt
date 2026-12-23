@@ -1,5 +1,10 @@
 package fr.bindzem.ui
 
+import androidx.annotation.StringRes
+import fr.bindzem.i18n.Lang
+import fr.bindzem.i18n.str
+import fr.bindzem.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -77,12 +82,12 @@ import fr.bindzem.data.FeedType
 import fr.bindzem.playback.PlaybackState
 
 /** Les 5 onglets de la barre du bas. */
-enum class Tab(val label: String, val icon: ImageVector) {
-    HOME("Accueil", Icons.Outlined.Home),
-    NEWS("News", Icons.Outlined.Newspaper),
-    AUDIO("Audio", Icons.Outlined.Headphones),
-    VIDEO("Vidéo", Icons.Outlined.SmartDisplay),
-    FEEDS("Feeds", Icons.Outlined.RssFeed),
+enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
+    HOME(R.string.tab_home, Icons.Outlined.Home),
+    NEWS(R.string.type_news, Icons.Outlined.Newspaper),
+    AUDIO(R.string.type_audio, Icons.Outlined.Headphones),
+    VIDEO(R.string.type_video, Icons.Outlined.SmartDisplay),
+    FEEDS(R.string.tab_feeds, Icons.Outlined.RssFeed),
 }
 
 /** Écran affiché par-dessus les onglets. */
@@ -96,12 +101,24 @@ class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
     private val sharedUrl = mutableStateOf<String?>(null)
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase)
+        Lang.init(newBase)
+        Lang.overrideConfig(newBase)?.let(::applyOverrideConfiguration)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         vm.player.attach()
         handleIntent(intent)
-        setContent { BzTheme { App(vm, sharedUrl.value) { sharedUrl.value = null } } }
+        setContent {
+            BzTheme {
+                var asked by remember { mutableStateOf(Lang.asked(this)) }
+                if (asked) App(vm, sharedUrl.value) { sharedUrl.value = null }
+                else LanguageScreen { Lang.setAsked(this); asked = true }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -132,6 +149,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     var musicDetail by remember { mutableStateOf<MusicDetail?>(null) }
     var showMusicFolders by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var showLanguage by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val playback by vm.player.state.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -161,7 +179,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
             fr.bindzem.data.Downloads.setFolder(context, uri)
-            vm.message("Favoris téléchargés dans : " + fr.bindzem.data.Downloads.folderName(context))
+            vm.message(context.str(R.string.downloads_folder_set, fr.bindzem.data.Downloads.folderName(context)))
         }
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-opml")) { uri: Uri? ->
@@ -239,28 +257,30 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         return
     }
     if (showMusicFolders) MusicFolderDialog(vm) { showMusicFolders = false }
+    if (showLanguage) LanguageDialog { showLanguage = false }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
+                    // Sans la coche : les libellés de certaines langues seraient coupés.
                     SingleChoiceSegmentedButtonRow {
-                        SegmentedButton(selected = !musicMode && !socialMode, onClick = { musicMode = false; socialMode = false }, shape = SegmentedButtonDefaults.itemShape(0, 3)) { Text("Media") }
-                        SegmentedButton(selected = socialMode, onClick = { socialMode = true; musicMode = false }, shape = SegmentedButtonDefaults.itemShape(1, 3)) { Text("Social") }
-                        SegmentedButton(selected = musicMode, onClick = { musicMode = true; socialMode = false }, shape = SegmentedButtonDefaults.itemShape(2, 3)) { Text("Musique") }
+                        SegmentedButton(selected = !musicMode && !socialMode, onClick = { musicMode = false; socialMode = false }, shape = SegmentedButtonDefaults.itemShape(0, 3), icon = {}) { Text(stringResource(R.string.mode_media), maxLines = 1, softWrap = false) }
+                        SegmentedButton(selected = socialMode, onClick = { socialMode = true; musicMode = false }, shape = SegmentedButtonDefaults.itemShape(1, 3), icon = {}) { Text(stringResource(R.string.mode_social), maxLines = 1, softWrap = false) }
+                        SegmentedButton(selected = musicMode, onClick = { musicMode = true; socialMode = false }, shape = SegmentedButtonDefaults.itemShape(2, 3), icon = {}) { Text(stringResource(R.string.mode_music), maxLines = 1, softWrap = false) }
                     }
                 },
                 actions = {
                     if (musicMode) {
                         Box {
-                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "Menu") }
+                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.menu)) }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 DropdownMenuItem(
                                     text = {
                                         Column {
-                                            Text("Dossier de musique")
+                                            Text(stringResource(R.string.music_folder))
                                             Text(
-                                                vm.music.folder.collectAsState().value ?: "Toute la musique",
+                                                vm.music.folder.collectAsState().value ?: stringResource(R.string.music_all),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
@@ -268,31 +288,38 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                                     },
                                     onClick = { menuOpen = false; showMusicFolders = true },
                                 )
-                                DropdownMenuItem(text = { Text("Actualiser la bibliothèque") }, onClick = {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.music_rescan)) }, onClick = {
                                     menuOpen = false
                                     vm.scanMusic()
                                 })
+                                CommonMenuItems({ menuOpen = false }) { showLanguage = true }
                             }
                         }
                     } else if (socialMode) {
-                        IconButton(onClick = { vm.refresh() }) { Icon(Icons.Outlined.Refresh, "Actualiser") }
+                        IconButton(onClick = { vm.refresh() }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.action_refresh)) }
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.menu)) }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                CommonMenuItems({ menuOpen = false }) { showLanguage = true }
+                            }
+                        }
                     } else {
-                    IconButton(onClick = { vm.refresh() }) { Icon(Icons.Outlined.Refresh, "Actualiser") }
+                    IconButton(onClick = { vm.refresh() }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.action_refresh)) }
                     Box {
-                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "Menu") }
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.menu)) }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(text = { Text("Importer (OPML, NewPipe, YouTube, AntennaPod)") }, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.import_menu)) }, onClick = {
                                 menuOpen = false
                                 importLauncher.launch(arrayOf("*/*"))
                             })
-                            DropdownMenuItem(text = { Text("Exporter en OPML") }, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.export_menu)) }, onClick = {
                                 menuOpen = false
-                                exportLauncher.launch("bindzem-abonnements.opml")
+                                exportLauncher.launch(context.str(R.string.export_filename))
                             })
                             DropdownMenuItem(
                                 text = {
                                     Column {
-                                        Text("Dossier de téléchargement")
+                                        Text(stringResource(R.string.downloads_folder))
                                         Text(
                                             fr.bindzem.data.Downloads.folderName(context),
                                             style = MaterialTheme.typography.bodySmall,
@@ -306,12 +333,13 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                                 },
                             )
                             if (fr.bindzem.data.Downloads.folder(context) != null) {
-                                DropdownMenuItem(text = { Text("Revenir au dossier de l'appli") }, onClick = {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.downloads_folder_reset)) }, onClick = {
                                     menuOpen = false
                                     fr.bindzem.data.Downloads.setFolder(context, null)
-                                    vm.message("Favoris téléchargés dans le dossier de l'appli")
+                                    vm.message(context.str(R.string.downloads_folder_set, fr.bindzem.data.Downloads.folderName(context)))
                                 })
                             }
+                            CommonMenuItems({ menuOpen = false }) { showLanguage = true }
                         }
                     }
                     }
@@ -331,8 +359,8 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                         NavigationBarItem(
                             selected = musicTab == t,
                             onClick = { musicTab = t },
-                            icon = { Icon(t.icon, contentDescription = t.label) },
-                            label = { Text(t.label) },
+                            icon = { Icon(t.icon, contentDescription = stringResource(t.label)) },
+                            label = { Text(stringResource(t.label), maxLines = 1) },
                             alwaysShowLabel = false,
                         )
                     }
@@ -341,8 +369,8 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                         NavigationBarItem(
                             selected = tab == t,
                             onClick = { tab = t },
-                            icon = { Icon(t.icon, contentDescription = t.label) },
-                            label = { Text(t.label) },
+                            icon = { Icon(t.icon, contentDescription = stringResource(t.label)) },
+                            label = { Text(stringResource(t.label), maxLines = 1) },
                             alwaysShowLabel = false,
                         )
                     }
@@ -398,11 +426,13 @@ fun MiniPlayer(state: PlaybackState, onToggle: () -> Unit, onOpen: () -> Unit, e
                 }
                 extra?.invoke()
                 IconButton(onClick = onToggle) {
-                    Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) "Pause" else "Lecture")
+                    Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play))
                 }
             }
             val progress = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp), color = BzRed)
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp), color = BzRed)
+            }
         }
     }
 }

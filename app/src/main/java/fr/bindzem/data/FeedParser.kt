@@ -89,7 +89,7 @@ object FeedParser {
             event = p.next()
         }
         if (items.any { it.youtubeId != null }) isYoutube = true
-        return ParsedFeed(feedTitle.ifEmpty { "Sans titre" }, resolve(feedUrl, siteUrl), feedImage, items, isYoutube)
+        return ParsedFeed(feedTitle, resolve(feedUrl, siteUrl), feedImage, items, isYoutube)
     }
 
     private fun readItemTag(p: XmlPullParser, name: String, cur: MutableMap<String, String?>) {

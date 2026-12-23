@@ -1,0 +1,3 @@
+• The interface is now available in English, Spanish, Arabic, Russian, Simplified Chinese, Hindi and Japanese
+• Choose your language at first launch, or later in the ⋮ menu
+• Clearer messages when a feed can't be added

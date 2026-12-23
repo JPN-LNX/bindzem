@@ -1,5 +1,8 @@
 package fr.bindzem.data
 
+import fr.bindzem.i18n.Lang
+import fr.bindzem.i18n.str
+import fr.bindzem.R
 import android.content.Context
 import android.util.Xml
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +30,26 @@ class Repository(context: Context) {
 
     // ---------- Réseau ----------
 
+    /** Langue de l'interface : les sites traduits répondent dans cette langue. */
+    private fun acceptLanguage(): String = when (val l = Lang.current(appContext)) {
+        "fr" -> "fr-FR,fr;q=0.9"
+        "zh" -> "zh-CN,zh;q=0.9,en;q=0.5"
+        "en" -> "en-US,en;q=0.9"
+        else -> "$l,en;q=0.5"
+    }
+
+    /** Pays de l'annuaire de podcasts d'Apple, selon la langue de l'interface. */
+    private fun podcastCountry(): String = when (Lang.current(appContext)) {
+        "fr" -> "FR"
+        "es" -> "ES"
+        "ar" -> "SA"
+        "ru" -> "RU"
+        "zh" -> "CN"
+        "hi" -> "IN"
+        "ja" -> "JP"
+        else -> "US"
+    }
+
     private fun fetch(url: String, maxRedirects: Int = 6): Pair<String, ByteArray> {
         var current = url
         repeat(maxRedirects) {
@@ -35,22 +58,22 @@ class Repository(context: Context) {
             conn.connectTimeout = 15_000
             conn.readTimeout = 20_000
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
-            conn.setRequestProperty("Accept-Language", "fr-FR,fr;q=0.9")
+            conn.setRequestProperty("Accept-Language", acceptLanguage())
             if (current.contains("youtube.com")) conn.setRequestProperty("Cookie", "SOCS=CAI; CONSENT=YES+1")
             try {
                 val code = conn.responseCode
                 if (code in 300..399) {
-                    val loc = conn.getHeaderField("Location") ?: throw Exception("Redirection sans adresse")
+                    val loc = conn.getHeaderField("Location") ?: throw Exception("HTTP redirect without address")
                     current = URL(URL(current), loc).toString()
                     return@repeat
                 }
-                if (code !in 200..299) throw Exception("Erreur HTTP $code")
+                if (code !in 200..299) throw Exception("HTTP $code")
                 return current to conn.inputStream.use { it.readBytes() }
             } finally {
                 conn.disconnect()
             }
         }
-        throw Exception("Trop de redirections")
+        throw Exception(appContext.str(R.string.error_redirects))
     }
 
     private fun looksLikeFeed(bytes: ByteArray): Boolean {
@@ -108,8 +131,8 @@ class Repository(context: Context) {
         val subscribed: Boolean = false,
     )
 
-    /** Résultats de la recherche en ligne. [failed] : sources qui n'ont pas répondu (pas de connexion, panne). */
-    data class SearchResult(val hits: List<SearchHit>, val failed: List<String>)
+    /** Résultats de la recherche en ligne. [failed] : noms (ressources) des sources qui n'ont pas répondu (pas de connexion, panne). */
+    data class SearchResult(val hits: List<SearchHit>, val failed: List<Int>)
 
     /** Clé de comparaison d'adresses : identifiant de chaîne YouTube, sinon adresse sans protocole, www ni / final. */
     private fun feedKey(url: String): String {
@@ -126,7 +149,7 @@ class Repository(context: Context) {
             val podcasts = async {
                 runCatching {
                     val q = java.net.URLEncoder.encode(query, "UTF-8")
-                    val (_, bytes) = fetch("https://itunes.apple.com/search?media=podcast&entity=podcast&country=FR&limit=20&term=$q")
+                    val (_, bytes) = fetch("https://itunes.apple.com/search?media=podcast&entity=podcast&country=${podcastCountry()}&limit=20&term=$q")
                     val arr = JSONObject(String(bytes, Charsets.UTF_8)).optJSONArray("results") ?: JSONArray()
                     (0 until arr.length()).mapNotNull { i ->
                         val o = arr.getJSONObject(i)
@@ -146,7 +169,7 @@ class Repository(context: Context) {
                     fr.bindzem.youtube.YouTubeResolver.searchChannels(query).map { c ->
                         SearchHit(
                             title = c.name,
-                            subtitle = "Chaîne YouTube" + if (c.subscribers > 0) " · ${formatCount(c.subscribers)} abonnés" else "",
+                            subtitle = appContext.str(R.string.youtube_channel) + if (c.subscribers > 0) " · " + appContext.str(R.string.subscribers, formatCount(c.subscribers)) else "",
                             url = c.url,
                             imageUrl = c.thumbnail,
                             type = FeedType.VIDEO,
@@ -163,15 +186,14 @@ class Repository(context: Context) {
                 val known = feedKey(h.url) in keys || (h.type to h.title.trim().lowercase()) in titles
                 if (known) h.copy(subscribed = true) else h
             }
-            SearchResult(hits, listOfNotNull("podcasts".takeIf { p.isFailure }, "chaînes YouTube".takeIf { c.isFailure }))
+            SearchResult(hits, listOfNotNull(R.string.source_podcasts.takeIf { p.isFailure }, R.string.source_channels.takeIf { c.isFailure }))
         }
     }
 
-    private fun formatCount(n: Long): String = when {
-        n >= 1_000_000 -> String.format(java.util.Locale.FRANCE, "%.1f M", n / 1_000_000.0)
-        n >= 1_000 -> "${n / 1_000} k"
-        else -> n.toString()
-    }
+    /** « 1,2 M » en français, « 1.2M » en anglais, « 120万 » en chinois. */
+    private fun formatCount(n: Long): String = android.icu.text.CompactDecimalFormat.getInstance(
+        java.util.Locale.forLanguageTag(Lang.current(appContext)), android.icu.text.CompactDecimalFormat.CompactStyle.SHORT,
+    ).format(n)
 
     sealed class AddResult {
         data class Added(val feed: Feed) : AddResult()
@@ -185,8 +207,8 @@ class Repository(context: Context) {
             dao.feedByUrl(url)?.let { return@withContext AddResult.Exists(it) }
             var (finalUrl, bytes) = fetch(url)
             if (!looksLikeFeed(bytes)) {
-                if (!discover) return@withContext AddResult.Error("Pas de flux à cette adresse")
-                val found = discoverFeed(finalUrl, String(bytes)) ?: return@withContext AddResult.Error("Aucun flux RSS trouvé sur cette page")
+                if (!discover) return@withContext AddResult.Error(appContext.str(R.string.error_no_feed_here))
+                val found = discoverFeed(finalUrl, String(bytes)) ?: return@withContext AddResult.Error(appContext.str(R.string.error_no_feed_found))
                 url = found
                 dao.feedByUrl(url)?.let { return@withContext AddResult.Exists(it) }
                 val r = fetch(url)
@@ -208,7 +230,7 @@ class Repository(context: Context) {
             val type = forcedType ?: detectType(parsed)
             val feed = Feed(
                 url = url,
-                title = parsed.title,
+                title = parsed.title.ifBlank { appContext.str(R.string.untitled) },
                 siteUrl = parsed.siteUrl,
                 imageUrl = parsed.imageUrl ?: parsed.items.firstOrNull()?.imageUrl?.takeIf { !parsed.isYoutube },
                 type = type,
@@ -216,13 +238,13 @@ class Repository(context: Context) {
                 lastRefresh = System.currentTimeMillis(),
             )
             val id = dao.insertFeed(feed)
-            if (id <= 0) return@withContext AddResult.Error("Abonnement déjà présent")
+            if (id <= 0) return@withContext AddResult.Error(appContext.str(R.string.error_feed_exists))
             dao.insertItems(parsed.items.map { it.toItem(id) })
             // Pour ne pas noyer l'Accueil, seuls les 3 derniers éléments d'un nouveau flux arrivent dans les nouveautés.
             dao.trimNewOnFirstLoad(id, 3)
             AddResult.Added(feed.copy(id = id))
         } catch (e: Exception) {
-            AddResult.Error(e.message ?: "Erreur inconnue")
+            AddResult.Error(explain(e))
         }
     }
 
@@ -254,14 +276,14 @@ class Repository(context: Context) {
     private fun explain(e: Exception): String {
         val m = e.message.orEmpty()
         return when {
-            e is java.net.UnknownHostException -> "Site introuvable : adresse disparue, ou pas de connexion"
-            e is java.net.SocketTimeoutException -> "Le site ne répond pas (délai dépassé)"
-            e is javax.net.ssl.SSLException -> "Connexion sécurisée refusée par le site"
-            m.contains("HTTP 404") || m.contains("HTTP 410") -> "Flux introuvable (${m.substringAfter("HTTP ")}) : il a sans doute changé d'adresse ou n'existe plus"
-            m.contains("HTTP 401") || m.contains("HTTP 403") -> "Accès refusé par le site (${m.substringAfter("HTTP ")})"
-            m.contains("HTTP 5") -> "Le site est en panne (${m.substringAfter("HTTP ")}), réessaie plus tard"
-            m.contains("HTTP 429") -> "Le site limite les requêtes (429), réessaie plus tard"
-            e is org.xmlpull.v1.XmlPullParserException -> "Ce qui est à cette adresse n'est plus un flux RSS valide"
+            e is java.net.UnknownHostException || e is java.net.ConnectException -> appContext.str(R.string.error_host)
+            e is java.net.SocketTimeoutException -> appContext.str(R.string.error_timeout)
+            e is javax.net.ssl.SSLException -> appContext.str(R.string.error_ssl)
+            m.contains("HTTP 404") || m.contains("HTTP 410") -> appContext.str(R.string.error_not_found, m.substringAfter("HTTP "))
+            m.contains("HTTP 401") || m.contains("HTTP 403") -> appContext.str(R.string.error_denied, m.substringAfter("HTTP "))
+            m.contains("HTTP 5") -> appContext.str(R.string.error_server, m.substringAfter("HTTP "))
+            m.contains("HTTP 429") -> appContext.str(R.string.error_rate_limit)
+            e is org.xmlpull.v1.XmlPullParserException -> appContext.str(R.string.error_invalid_feed)
             m.isNotBlank() -> m
             else -> e.javaClass.simpleName
         }
@@ -276,13 +298,13 @@ class Repository(context: Context) {
             var url = normalize(input)
             var (finalUrl, bytes) = fetch(url)
             if (!looksLikeFeed(bytes)) {
-                url = discoverFeed(finalUrl, String(bytes)) ?: return@withContext "Aucun flux RSS trouvé à cette adresse"
+                url = discoverFeed(finalUrl, String(bytes)) ?: return@withContext appContext.str(R.string.error_no_feed_found)
                 val r = fetch(url)
                 finalUrl = r.first
                 bytes = r.second
             }
             val parsed = FeedParser.parse(ByteArrayInputStream(bytes), finalUrl)
-            dao.feedByUrl(url)?.let { if (it.id != feed.id) return@withContext "Tu es déjà abonné à ce flux : ${it.title}" }
+            dao.feedByUrl(url)?.let { if (it.id != feed.id) return@withContext appContext.str(R.string.already_subscribed_to, it.title) }
             dao.updateFeed(feed.copy(url = url, lastRefresh = System.currentTimeMillis()))
             dao.insertItems(parsed.items.map { it.toItem(feed.id) })
             null
@@ -357,7 +379,7 @@ class Repository(context: Context) {
     }
 
     suspend fun addSocial(input: String): AddResult {
-        val url = socialFeedUrl(input) ?: return AddResult.Error("Compte non reconnu. Exemples : @nom@mastodon.social ou nom.bsky.social")
+        val url = socialFeedUrl(input) ?: return AddResult.Error(appContext.str(R.string.social_invalid))
         return addFeed(url, forcedType = FeedType.SOCIAL, discover = false)
     }
 
@@ -527,7 +549,7 @@ class Repository(context: Context) {
             text.startsWith("<") -> parseOpml(ByteArrayInputStream(bytes), fullTextUrls)
             else -> parseTakeoutCsv(text)
         }
-        if (urls.isEmpty() && skipped == 0) throw Exception("Aucun abonnement trouvé dans ce fichier")
+        if (urls.isEmpty() && skipped == 0) throw Exception(appContext.str(R.string.import_none))
         val added = AtomicInteger()
         val exists = AtomicInteger()
         val errors = AtomicInteger()
@@ -575,7 +597,7 @@ class Repository(context: Context) {
                     if (url.startsWith("http")) apFeeds.add(c.getLong(0) to url) else skipped++
                 }
             }
-            if (apFeeds.isEmpty()) throw Exception("Aucun abonnement dans cette base AntennaPod")
+            if (apFeeds.isEmpty()) throw Exception(appContext.str(R.string.import_none))
             val feedMap = java.util.concurrent.ConcurrentHashMap<Long, Long>()
             val added = AtomicInteger()
             val exists = AtomicInteger()
@@ -681,7 +703,7 @@ class Repository(context: Context) {
      */
     private fun parseNewPipeJson(text: String): Pair<List<String>, Int> {
         val arr = if (text.startsWith("[")) JSONArray(text)
-        else JSONObject(text).optJSONArray("subscriptions") ?: throw Exception("Fichier JSON sans abonnements NewPipe")
+        else JSONObject(text).optJSONArray("subscriptions") ?: throw Exception(appContext.str(R.string.import_none))
         val urls = mutableListOf<String>()
         var skipped = 0
         for (i in 0 until arr.length()) {
@@ -700,7 +722,7 @@ class Repository(context: Context) {
     suspend fun exportOpml(out: OutputStream) = withContext(Dispatchers.IO) {
         fun esc(s: String) = s.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
         val sb = StringBuilder()
-        sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n<head><title>Abonnements BindZem</title></head>\n<body>\n")
+        sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n<head><title>${esc(appContext.str(R.string.export_title))}</title></head>\n<body>\n")
         for (f in dao.allFeeds().sortedBy { it.title.lowercase() }) {
             sb.append("  <outline type=\"rss\" text=\"${esc(f.title)}\" title=\"${esc(f.title)}\" xmlUrl=\"${esc(f.url)}\"")
             f.siteUrl?.let { sb.append(" htmlUrl=\"${esc(it)}\"") }

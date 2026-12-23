@@ -1,5 +1,6 @@
 package fr.bindzem.playback
 
+import fr.bindzem.i18n.str
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -64,13 +65,17 @@ class PlayerWidget : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_player)
             val md = player?.takeIf { it.mediaItemCount > 0 }?.mediaMetadata
             val title = md?.title?.toString()?.takeIf { it.isNotBlank() }
-            views.setTextViewText(R.id.widget_title, title ?: "Rien en lecture")
+            views.setTextViewText(R.id.widget_title, title ?: context.str(R.string.widget_idle))
             views.setTextViewText(
                 R.id.widget_subtitle,
                 (md?.artist ?: md?.albumTitle)?.toString()?.takeIf { it.isNotBlank() } ?: "BindZem",
             )
+            // Posés ici et non dans la mise en page : le lanceur l'afficherait dans la langue du téléphone.
+            views.setContentDescription(R.id.widget_back_icon, context.str(R.string.player_back_30))
+            views.setContentDescription(R.id.widget_forward_icon, context.str(R.string.player_forward_30))
             val playing = player?.playWhenReady == true && player.mediaItemCount > 0
             views.setImageViewResource(R.id.widget_toggle, if (playing) R.drawable.widget_pause else R.drawable.widget_play)
+            views.setContentDescription(R.id.widget_toggle, context.str(if (playing) R.string.player_pause else R.string.player_play))
             views.setOnClickPendingIntent(R.id.widget_back, broadcast(context, ACTION_BACK, 1))
             views.setOnClickPendingIntent(R.id.widget_toggle, broadcast(context, ACTION_TOGGLE, 2))
             views.setOnClickPendingIntent(R.id.widget_forward, broadcast(context, ACTION_FORWARD, 3))

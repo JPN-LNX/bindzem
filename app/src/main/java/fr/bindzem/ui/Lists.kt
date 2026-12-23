@@ -1,5 +1,9 @@
 package fr.bindzem.ui
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import fr.bindzem.R
+import androidx.compose.ui.res.stringResource
 import android.text.format.DateUtils
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -35,8 +39,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Newspaper
-import androidx.compose.material.icons.outlined.PlaylistAdd
-import androidx.compose.material.icons.outlined.PlaylistAddCheck
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.PlayArrow
@@ -84,7 +88,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> 
     info?.let { EpisodeInfoSheet(vm, it, onPlay = { onOpen(it, items) }) { info = null } }
     PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         if (items.isEmpty()) {
-            EmptyState("Aucune nouveauté.\nTire vers le bas pour actualiser, ou ajoute des flux dans l'onglet Feeds.")
+            EmptyState(stringResource(R.string.home_empty))
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(items, key = { it.id }) { item ->
@@ -119,7 +123,7 @@ fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<Ite
             androidx.compose.material3.FilterChip(
                 selected = favoritesOnly,
                 onClick = { favoritesOnly = !favoritesOnly },
-                label = { Text("Favoris") },
+                label = { Text(stringResource(R.string.favorites)) },
                 leadingIcon = { Icon(if (favoritesOnly) Icons.Filled.Star else Icons.Outlined.StarOutline, null, Modifier.size(18.dp)) },
             )
         }
@@ -134,7 +138,7 @@ private fun FavoritesList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed
     val all by vm.favorites.collectAsState()
     val items = all.filter { it.listType == type }
     if (items.isEmpty()) {
-        EmptyState("Aucun favori ${FeedType.label(type)}.\nTouche l'étoile d'un épisode pour le garder ici.")
+        EmptyState(stringResource(R.string.favorites_empty, stringResource(FeedType.label(type))))
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {
@@ -176,7 +180,7 @@ private fun QueueList(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, Li
     }
     PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         if (items.isEmpty()) {
-            EmptyState("Liste de lecture ${FeedType.label(type)} vide.\nSur l'Accueil, balaie un élément vers la gauche pour l'ajouter ici.")
+            EmptyState(stringResource(R.string.queue_empty, stringResource(FeedType.label(type))))
         } else {
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 items(items, key = { it.id }) { item ->
@@ -235,16 +239,19 @@ fun SwipeRow(onRight: (() -> Unit)?, onLeft: (() -> Unit)?, content: @Composable
         enableDismissFromStartToEnd = onRight != null,
         enableDismissFromEndToStart = onLeft != null,
         backgroundContent = {
-            val toRight = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            val bg = if (toRight) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer
-            val fg = if (toRight) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer
+            // De droite à gauche (arabe), les gestes sont inversés, mais dismissDirection (Material 3 1.3) reste
+            // calé sur le sens physique : on le corrige pour garder la bonne couleur et la bonne icône.
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            val removing = state.dismissDirection == if (rtl) SwipeToDismissBoxValue.EndToStart else SwipeToDismissBoxValue.StartToEnd
+            val bg = if (removing) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer
+            val fg = if (removing) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer
             Box(
                 Modifier.fillMaxSize().background(bg).padding(horizontal = 24.dp),
-                contentAlignment = if (toRight) Alignment.CenterStart else Alignment.CenterEnd,
+                contentAlignment = if (removing) Alignment.CenterStart else Alignment.CenterEnd,
             ) {
                 Icon(
-                    if (toRight) Icons.Outlined.Delete else Icons.Outlined.PlaylistAdd,
-                    contentDescription = if (toRight) "Retirer" else "Ajouter à la liste de lecture",
+                    if (removing) Icons.Outlined.Delete else Icons.AutoMirrored.Outlined.PlaylistAdd,
+                    contentDescription = if (removing) stringResource(R.string.action_remove) else stringResource(R.string.queue_add),
                     tint = fg,
                 )
             }
@@ -273,7 +280,7 @@ fun ItemRow(item: ItemWithFeed, onClick: (() -> Unit)?, onStar: () -> Unit, full
                 modifier = Modifier.size(if (onInfo != null) 44.dp else 56.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
             )
             if (onInfo != null) IconButton(onClick = onInfo, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Outlined.Info, "Infos", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Outlined.Info, stringResource(R.string.info), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -288,8 +295,8 @@ fun ItemRow(item: ItemWithFeed, onClick: (() -> Unit)?, onStar: () -> Unit, full
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (item.status == "QUEUED") Icon(Icons.Outlined.PlaylistAddCheck, "En liste de lecture", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-                if (item.localPath != null) Icon(Icons.Outlined.DownloadDone, "Téléchargé", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                if (item.status == "QUEUED") Icon(Icons.AutoMirrored.Outlined.PlaylistAddCheck, stringResource(R.string.queue_in), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                if (item.localPath != null) Icon(Icons.Outlined.DownloadDone, stringResource(R.string.downloaded), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
             }
             Text(
                 item.title,
@@ -307,14 +314,14 @@ fun ItemRow(item: ItemWithFeed, onClick: (() -> Unit)?, onStar: () -> Unit, full
         // Étoile : un favori est gardé et, pour l'audio et la vidéo, téléchargé sur le téléphone.
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             IconButton(onClick = onStar) {
-                if (item.favorite) Icon(Icons.Filled.Star, "Retirer des favoris", tint = MaterialTheme.colorScheme.primary)
-                else Icon(Icons.Outlined.StarOutline, "Mettre en favori", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (item.favorite) Icon(Icons.Filled.Star, stringResource(R.string.favorite_remove), tint = MaterialTheme.colorScheme.primary)
+                else Icon(Icons.Outlined.StarOutline, stringResource(R.string.favorite_add), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // Listes de lecture : partager l'épisode, sous l'étoile.
             if (showShare) {
                 val context = androidx.compose.ui.platform.LocalContext.current
                 IconButton(onClick = { shareItem(context, item) }) {
-                    Icon(Icons.Outlined.Share, "Partager", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Outlined.Share, stringResource(R.string.action_share), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -354,14 +361,14 @@ fun EpisodeWithMenu(
         content { setOpen(true) }
         androidx.compose.material3.DropdownMenu(expanded = isOpen, onDismissRequest = { setOpen(false) }) {
             androidx.compose.material3.DropdownMenuItem(
-                text = { Text("Supprimer") },
+                text = { Text(stringResource(R.string.action_delete)) },
                 leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
                 onClick = { setOpen(false); confirm = true },
             )
         }
     }
     if (confirm) ConfirmDelete(
-        "« ${item.title} » sera retiré de tes listes, et son fichier effacé s'il était téléchargé.",
+        stringResource(R.string.episode_delete_confirm, item.title),
         onYes = { vm.deleteEpisode(item) },
         onDismiss = { confirm = false },
     )
@@ -392,13 +399,13 @@ fun EpisodeInfoSheet(vm: MainViewModel, item: ItemWithFeed, onPlay: (() -> Unit)
                     if (onPlay != null) androidx.compose.material3.Button(onClick = { onClose(); onPlay() }) {
                         Icon(Icons.Filled.PlayArrow, null)
                         Spacer(Modifier.width(6.dp))
-                        Text(if (item.listType == FeedType.NEWS) "Lire l'article" else "Lire")
+                        Text(if (item.listType == FeedType.NEWS) stringResource(R.string.read_article) else stringResource(R.string.player_play))
                     }
                     val queued = item.status == "QUEUED"
                     androidx.compose.material3.FilledTonalButton(enabled = !queued, onClick = { vm.queue(item); onClose() }) {
-                        Icon(if (queued) Icons.Outlined.PlaylistAddCheck else Icons.Outlined.PlaylistAdd, null)
+                        Icon(if (queued) Icons.AutoMirrored.Outlined.PlaylistAddCheck else Icons.AutoMirrored.Outlined.PlaylistAdd, null)
                         Spacer(Modifier.width(6.dp))
-                        Text(if (queued) "Dans la playlist" else "Ajouter à la playlist")
+                        Text(if (queued) stringResource(R.string.queue_in) else stringResource(R.string.queue_add))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -406,13 +413,13 @@ fun EpisodeInfoSheet(vm: MainViewModel, item: ItemWithFeed, onPlay: (() -> Unit)
                     androidx.compose.material3.OutlinedButton(onClick = { shareItem(context, item) }) {
                         Icon(Icons.Outlined.Share, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Partager")
+                        Text(stringResource(R.string.action_share))
                     }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
                     item.content?.let { fr.bindzem.data.FeedParser.plainText(it) }?.takeIf { it.isNotBlank() }
-                        ?: "Pas de description pour cet épisode.",
+                        ?: stringResource(R.string.episode_no_description),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(32.dp))

@@ -1,5 +1,6 @@
 package fr.bindzem
 
+import fr.bindzem.i18n.Lang
 import android.app.Application
 import fr.bindzem.data.Repository
 import fr.bindzem.music.MusicLibrary
@@ -17,8 +18,15 @@ class BindZemApp : Application() {
     lateinit var music: MusicLibrary
         private set
 
+    /** Le système remet sa propre langue par défaut à chaque changement (rotation, thème…). */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Lang.init(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
+        Lang.init(this)
         repo = Repository(this)
         music = MusicLibrary(this)
         player = PlayerController(this, repo, music)
