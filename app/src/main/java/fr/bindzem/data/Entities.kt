@@ -1,5 +1,7 @@
 package fr.bindzem.data
 
+import fr.bindzem.R
+import androidx.annotation.StringRes
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -15,12 +17,13 @@ object FeedType {
     const val SOCIAL = "SOCIAL"
     val all = listOf(NEWS, AUDIO, VIDEO)
 
-    fun label(type: String) = when (type) {
-        NEWS -> "News"
-        AUDIO -> "Audio"
-        VIDEO -> "Vidéo"
-        SOCIAL -> "Social"
-        else -> type
+    /** Nom affiché (ressource, traduite). */
+    @StringRes
+    fun label(type: String): Int = when (type) {
+        AUDIO -> R.string.type_audio
+        VIDEO -> R.string.type_video
+        SOCIAL -> R.string.mode_social
+        else -> R.string.type_news
     }
 }
 

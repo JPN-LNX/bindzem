@@ -1,0 +1,5 @@
+• L'interface est traduite en anglais, espagnol, arabe, russe, chinois simplifié, hindi et japonais
+• La langue se choisit au premier lancement, puis dans le menu ⋮
+• Les erreurs d'ajout d'un flux sont expliquées plus clairement
+• Les podcasts démarrent plus vite, surtout quand on les reprend au milieu
+• La lecture se met en pause quand une autre appli joue un son (réglable dans le menu ⋮)

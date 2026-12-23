@@ -17,6 +17,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -38,20 +39,24 @@ import java.util.concurrent.Executors
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var otherAppSound: OtherAppSound? = null
     private val handler = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {
         super.onCreate()
-        val http = DefaultHttpDataSource.Factory()
-            .setUserAgent(YouTubeResolver.USER_AGENT)
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(20_000)
-            .setReadTimeoutMs(30_000)
-        val resolving = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http)) { spec -> resolve(spec) }
+        val resolving = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, httpFactory())) { spec -> resolve(spec) }
 
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(YouTubeAwareFactory(resolving))
+            // Le son démarre dès qu'une seconde est reçue (2,5 s par défaut), ou deux après une coupure (5 s).
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(
+                        DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, 1_000, 2_000,
+                    )
+                    .build(),
+            )
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -67,6 +72,7 @@ class PlaybackService : MediaSessionService() {
         val skipPlayer = PodcastSkipPlayer(player)
         session = MediaSession.Builder(this, skipPlayer).build()
         currentPlayer = skipPlayer
+        otherAppSound = OtherAppSound(this, player).also { it.start() }
         // Widget d'écran d'accueil : suit le titre et l'état lecture / pause.
         player.addListener(object : Player.Listener {
             override fun onEvents(p: Player, events: Player.Events) {
@@ -191,6 +197,8 @@ class PlaybackService : MediaSessionService() {
         PlayerWidget.refresh(this, null)
         handler.removeCallbacks(sponsorTick)
         background.shutdown()
+        otherAppSound?.stop()
+        otherAppSound = null
         session?.run {
             player.release()
             release()
@@ -201,6 +209,36 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         const val SKIP_MS = 30_000L
+
+        private fun httpFactory() = RedirectMemory(
+            DefaultHttpDataSource.Factory()
+                .setUserAgent(YouTubeResolver.USER_AGENT)
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(20_000)
+                .setReadTimeoutMs(30_000),
+        )
+
+        /**
+         * Cherche d'avance l'adresse finale d'un épisode, pendant que sa présentation est affichée.
+         * Appel réseau bloquant ; un échec est sans conséquence, la lecture refera la recherche.
+         */
+        fun warmUp(mediaUrl: String?, youtubeId: String?) {
+            try {
+                if (mediaUrl == null) {
+                    youtubeId?.let { YouTubeResolver.resolve(it) }
+                } else if (mediaUrl.startsWith("http")) {
+                    val source = httpFactory().createDataSource()
+                    try {
+                        // Deux octets suffisent, et la connexion reste ouverte pour la lecture.
+                        source.open(DataSpec.Builder().setUri(mediaUrl).setLength(2).build())
+                        source.read(ByteArray(2), 0, 2)
+                    } finally {
+                        source.close()
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
 
         /** Lecteur du service en marche (null s'il est arrêté) : utilisé par le widget. */
         @Volatile

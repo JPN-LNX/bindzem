@@ -36,6 +36,21 @@ La fiche de l'appli (textes, icône, captures d'écran) est dans `fastlane/metad
 - SponsorBlock : sponsors et autopromotion sautés automatiquement.
 - Chaînes YouTube suivies sans leurs Shorts.
 
+## Ajouté en 0.9
+
+- Interface en huit langues : français, anglais, espagnol, arabe (de droite à gauche), russe, chinois simplifié, hindi et japonais. Choix au premier lancement, puis dans le menu ⋮ > Langue (et dans les réglages d'Android 13 et plus).
+- Une langue non traduite affiche l'anglais.
+- Démarrage plus rapide des podcasts : l'adresse finale du fichier est retenue après ses redirections, et cherchée dès l'ouverture de la présentation. Un cercle tourne autour du bouton pendant le chargement.
+- Pause quand une autre appli joue un son sans prévenir Android (réglage dans le menu ⋮). Une vidéo muette peut aussi la déclencher.
+
+### Traduire
+
+Les textes sont dans `app/src/main/res/values*/strings.xml` : l'anglais, qui sert de référence, dans `values`, le français dans `values-fr`. Pour ajouter une langue, créer son dossier, puis l'ajouter à `Lang.all` et à `res/xml/locales_config.xml`.
+
+### Bouton de dons
+
+Il mène à GitHub Sponsors. Il est masqué tant que la page n'est pas validée : passer ensuite `DONATE_READY` à `true` dans `LanguageScreen.kt`.
+
 ## Prévu ensuite
 
 - Import des abonnements NewPipe (.json) et YouTube (Google Takeout).

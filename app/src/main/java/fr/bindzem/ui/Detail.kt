@@ -1,5 +1,11 @@
 package fr.bindzem.ui
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import fr.bindzem.i18n.str
+import fr.bindzem.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 
@@ -33,7 +39,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay30
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Star
@@ -95,7 +101,7 @@ fun shareText(context: android.content.Context, text: String, subject: String? =
         putExtra(Intent.EXTRA_TEXT, text)
         subject?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
     }
-    context.startActivity(Intent.createChooser(send, "Partager"))
+    context.startActivity(Intent.createChooser(send, context.str(R.string.action_share)))
 }
 
 /** Ouvre un lien dans le navigateur (ou l'appli adaptée). Un lien incomplet ou inconnu affiche un message au lieu de planter. */
@@ -103,7 +109,7 @@ fun openLink(context: android.content.Context, uri: Uri) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, uri))
     } catch (_: Exception) {
-        android.widget.Toast.makeText(context, "Impossible d'ouvrir ce lien", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, context.str(R.string.link_failed), android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -139,7 +145,7 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(item?.feedTitle ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
                 actions = {
                     item?.let { it ->
                         // Recharger l'article complet depuis le site, quand le flux n'en donne qu'une partie.
@@ -149,17 +155,17 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
                                 val full = vm.fullArticle(it, force = true) ?: vm.fullArticleViaBrowser(it)
                                 loadingFull = false
                                 if (full != null) fullContent = full
-                                else android.widget.Toast.makeText(context, "Pas d'article plus complet sur le site", android.widget.Toast.LENGTH_SHORT).show()
+                                else android.widget.Toast.makeText(context, context.str(R.string.article_no_more), android.widget.Toast.LENGTH_SHORT).show()
                             }
-                        }) { Icon(Icons.Outlined.Article, "Charger l'article complet") }
-                        IconButton(onClick = { showReader = true }) { Icon(Icons.Outlined.FormatSize, "Affichage de l'article") }
+                        }) { Icon(Icons.AutoMirrored.Outlined.Article, stringResource(R.string.article_load_full)) }
+                        IconButton(onClick = { showReader = true }) { Icon(Icons.Outlined.FormatSize, stringResource(R.string.reader_settings)) }
                         IconButton(onClick = { scope.launch { vm.toggleFavorite(it).join(); reload++ } }) {
-                            Icon(if (it.favorite) Icons.Outlined.Star else Icons.Outlined.StarOutline, "Favori")
+                            Icon(if (it.favorite) Icons.Outlined.Star else Icons.Outlined.StarOutline, stringResource(R.string.favorite))
                         }
-                        IconButton(onClick = { shareItem(context, it) }) { Icon(Icons.Outlined.Share, "Partager") }
+                        IconButton(onClick = { shareItem(context, it) }) { Icon(Icons.Outlined.Share, stringResource(R.string.action_share)) }
                         it.link?.let { link ->
                             IconButton(onClick = { openLink(context, Uri.parse(link)) }) {
-                                Icon(Icons.Outlined.OpenInBrowser, "Ouvrir dans le navigateur")
+                                Icon(Icons.Outlined.OpenInBrowser, stringResource(R.string.open_in_browser))
                             }
                         }
                     }
@@ -169,7 +175,7 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
     ) { padding ->
         val it = item ?: return@Scaffold
         val colors = readerColors(readerTheme, dark)
-        val html = articleHtml(it.copy(content = fullContent ?: it.content), colors, textSize, serif)
+        val html = articleHtml(context, it.copy(content = fullContent ?: it.content), colors, textSize, serif)
         Column(Modifier.padding(padding).fillMaxSize()) {
         if (loadingFull) LinearProgressIndicator(Modifier.fillMaxWidth())
         AndroidView(
@@ -197,19 +203,19 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
     if (showReader) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showReader = false },
-            title = { Text("Affichage de l'article") },
+            title = { Text(stringResource(R.string.reader_settings)) },
             text = {
                 Column {
-                    Text("Taille du texte : $textSize", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.reader_size, textSize), style = MaterialTheme.typography.titleSmall)
                     Slider(
                         value = textSize.toFloat(),
                         onValueChange = { v -> textSize = v.toInt(); readerPrefs.edit().putInt("size", textSize).apply() },
                         valueRange = 13f..28f,
                         steps = 14,
                     )
-                    Text("Police", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.reader_font), style = MaterialTheme.typography.titleSmall)
                     androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        listOf(false to "Sans serif", true to "Avec serif").forEach { (value, label) ->
+                        listOf(false to stringResource(R.string.reader_sans), true to stringResource(R.string.reader_serif)).forEach { (value, label) ->
                             androidx.compose.material3.FilterChip(
                                 selected = serif == value,
                                 onClick = { serif = value; readerPrefs.edit().putBoolean("serif", value).apply() },
@@ -217,9 +223,9 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
                             )
                         }
                     }
-                    Text("Fond", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.reader_background), style = MaterialTheme.typography.titleSmall)
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-                        listOf("auto" to "Auto", "light" to "Clair", "sepia" to "Sépia", "dark" to "Sombre").forEach { (value, label) ->
+                        listOf("auto" to stringResource(R.string.reader_auto), "light" to stringResource(R.string.reader_light), "sepia" to stringResource(R.string.reader_sepia), "dark" to stringResource(R.string.reader_dark)).forEach { (value, label) ->
                             androidx.compose.material3.FilterChip(
                                 selected = readerTheme == value,
                                 onClick = { readerTheme = value; readerPrefs.edit().putString("theme", value).apply() },
@@ -229,7 +235,7 @@ fun ArticleScreen(vm: MainViewModel, itemId: Long, onBack: () -> Unit) {
                     }
                 }
             },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { showReader = false }) { Text("Fermer") } },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { showReader = false }) { Text(stringResource(R.string.action_close)) } },
         )
     }
 }
@@ -248,7 +254,7 @@ private fun readingMinutes(html: String?): Int {
     return maxOf(1, (words + 229) / 230)
 }
 
-private fun articleHtml(item: ItemWithFeed, colors: ReaderColors, textSize: Int, serif: Boolean): String {
+private fun articleHtml(context: android.content.Context, item: ItemWithFeed, colors: ReaderColors, textSize: Int, serif: Boolean): String {
     val fg = colors.fg
     val link = colors.link
     val font = if (serif) "Georgia, 'Noto Serif', serif" else "sans-serif"
@@ -262,9 +268,9 @@ private fun articleHtml(item: ItemWithFeed, colors: ReaderColors, textSize: Int,
           h1 { font-size: 1.4em; line-height: 1.3; }
           .meta { opacity: .7; font-size: 14px; }
         </style></head><body>
-        <h1>$title</h1>
-        <div class="meta">${item.feedTitle.replace("<", "&lt;")} · ${readingMinutes(item.content)} min de lecture</div>
-        ${item.content ?: "<p>Pas de contenu dans le flux. Ouvre l'article dans le navigateur.</p>"}
+        <h1 dir="auto">$title</h1>
+        <div class="meta" dir="auto"><bdi>${item.feedTitle.replace("<", "&lt;")}</bdi> · <bdi>${context.str(R.string.reading_time, readingMinutes(item.content))}</bdi></div>
+        <div dir="auto">${item.content ?: "<p>${context.str(R.string.article_empty)}</p>"}</div>
         </body></html>
     """.trimIndent()
 }
@@ -278,7 +284,7 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
         topBar = {
             TopAppBar(
                 title = { Text("") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
             )
         },
     ) { padding ->
@@ -298,6 +304,8 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
             Text(state.title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text(state.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(16.dp))
+            // Barre de lecture et commandes de gauche à droite dans toutes les langues, comme sur les lecteurs habituels.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             val dur = state.durationMs.coerceAtLeast(1)
             Slider(
                 value = dragging ?: (state.positionMs.toFloat() / dur),
@@ -316,18 +324,19 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 // Musique : morceau précédent / suivant ; flux : reculer / avancer de 30 s.
                 if (state.isMusic) IconButton(onClick = { vm.player.previous() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.SkipPrevious, "Morceau précédent", Modifier.size(36.dp), tint = BzRed)
+                    Icon(Icons.Filled.SkipPrevious, stringResource(R.string.player_previous), Modifier.size(36.dp), tint = BzRed)
                 } else IconButton(onClick = { vm.player.seekBack() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.Replay30, "Reculer de 30 s", Modifier.size(36.dp), tint = BzRed)
+                    Icon(Icons.Filled.Replay30, stringResource(R.string.player_back_30), Modifier.size(36.dp), tint = BzRed)
                 }
                 FilledIconButton(onClick = { vm.player.togglePlay() }, modifier = Modifier.size(72.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = BzRed, contentColor = androidx.compose.ui.graphics.Color.White)) {
-                    Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) "Pause" else "Lecture", Modifier.size(40.dp))
+                    PlayPauseIcon(state, 40.dp)
                 }
                 if (state.isMusic) IconButton(onClick = { vm.player.next() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.SkipNext, "Morceau suivant", Modifier.size(36.dp), tint = BzRed)
+                    Icon(Icons.Filled.SkipNext, stringResource(R.string.player_next), Modifier.size(36.dp), tint = BzRed)
                 } else IconButton(onClick = { vm.player.seekForward() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.Forward30, "Avancer de 30 s", Modifier.size(36.dp), tint = BzRed)
+                    Icon(Icons.Filled.Forward30, stringResource(R.string.player_forward_30), Modifier.size(36.dp), tint = BzRed)
                 }
+            }
             }
             // Étoile en bas à gauche, poubelle en bas à droite.
             Spacer(Modifier.height(24.dp))
@@ -337,10 +346,26 @@ fun PlayerScreen(vm: MainViewModel, state: PlaybackState, onBack: () -> Unit, on
                 OutlinedButton(onClick = onShowVideo) {
                     Icon(Icons.Outlined.SmartDisplay, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Afficher la vidéo")
+                    Text(stringResource(R.string.player_show_video))
                 }
             }
         }
+    }
+}
+
+/** Lecture ou pause ; pendant le chargement, un cercle tourne autour de « pause ». */
+@Composable
+fun PlayPauseIcon(state: PlaybackState, size: androidx.compose.ui.unit.Dp) {
+    val pause = state.isPlaying || state.isLoading
+    Box(contentAlignment = Alignment.Center) {
+        if (state.isLoading) androidx.compose.material3.CircularProgressIndicator(
+            Modifier.size(size * 1.4f), color = androidx.compose.material3.LocalContentColor.current, strokeWidth = 2.dp,
+        )
+        Icon(
+            if (pause) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            stringResource(if (state.isLoading) R.string.loading else if (pause) R.string.player_pause else R.string.player_play),
+            Modifier.size(size),
+        )
     }
 }
 
@@ -349,7 +374,7 @@ fun formatTime(ms: Long): String {
     val h = s / 3600
     val m = (s % 3600) / 60
     val sec = s % 60
-    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+    return if (h > 0) "%d:%02d:%02d".format(java.util.Locale.ROOT, h, m, sec) else "%d:%02d".format(java.util.Locale.ROOT, m, sec)
 }
 
 @OptIn(UnstableApi::class)
@@ -374,10 +399,10 @@ fun VideoScreen(vm: MainViewModel, onBack: () -> Unit) {
             update = { v -> if (v.player !== player) v.player = player },
         )
         if (state.itemId == null) {
-            Text("Chargement…", color = Color.White, modifier = Modifier.align(Alignment.Center))
+            Text(stringResource(R.string.loading), color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
         IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Color.White)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), tint = Color.White)
         }
     }
     // Sous la vidéo : étoile à gauche, poubelle à droite.

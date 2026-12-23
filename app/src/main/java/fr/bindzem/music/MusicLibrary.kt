@@ -1,5 +1,7 @@
 package fr.bindzem.music
 
+import fr.bindzem.i18n.str
+import fr.bindzem.R
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -89,8 +91,8 @@ class MusicLibrary(context: Context) {
                     Track(
                         id = c.getLong(0),
                         title = c.getString(1)?.takeIf { it.isNotBlank() } ?: name.substringBeforeLast('.'),
-                        artist = rawArtist?.takeIf { it.isNotBlank() && it != "<unknown>" } ?: "Artiste inconnu",
-                        album = c.getString(3)?.takeIf { it.isNotBlank() } ?: "Album inconnu",
+                        artist = rawArtist?.takeIf { it.isNotBlank() && it != "<unknown>" } ?: appContext.str(R.string.unknown_artist),
+                        album = c.getString(3)?.takeIf { it.isNotBlank() } ?: appContext.str(R.string.unknown_album),
                         albumId = c.getLong(4),
                         durationMs = c.getLong(5),
                         dateAdded = c.getLong(6),

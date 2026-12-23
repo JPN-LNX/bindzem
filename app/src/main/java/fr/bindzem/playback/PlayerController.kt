@@ -36,6 +36,8 @@ data class PlaybackState(
     val subtitle: String = "",
     val artwork: String? = null,
     val isPlaying: Boolean = false,
+    /** La lecture est demandée, mais le son n'est pas encore arrivé. */
+    val isLoading: Boolean = false,
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val isVideo: Boolean = false,
@@ -166,6 +168,7 @@ class PlayerController(private val context: Context, private val repo: Repositor
             subtitle = md.artist?.toString() ?: "",
             artwork = md.artworkUri?.toString(),
             isPlaying = c.isPlaying,
+            isLoading = c.isLoadingSound(),
             positionMs = c.currentPosition.coerceAtLeast(0),
             durationMs = c.duration.takeIf { it > 0 } ?: 0,
             isVideo = md.extras?.getBoolean("video") == true,
@@ -303,8 +306,10 @@ class PlayerController(private val context: Context, private val repo: Repositor
 
     fun togglePlay() {
         val c = controller ?: return
-        if (c.isPlaying) c.pause() else c.play()
+        if (c.isPlaying || c.isLoadingSound()) c.pause() else c.play()
     }
+
+    private fun Player.isLoadingSound() = playWhenReady && playbackState == Player.STATE_BUFFERING
 
     fun seekBack() = controller?.seekBack()
     fun seekForward() = controller?.seekForward()

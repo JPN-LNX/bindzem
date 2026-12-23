@@ -1,5 +1,7 @@
 package fr.bindzem.data
 
+import fr.bindzem.i18n.str
+import fr.bindzem.R
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -41,7 +43,7 @@ object Downloads {
     }
 
     fun folderName(context: Context): String =
-        folder(context)?.let { DocumentFile.fromTreeUri(context, it)?.name } ?: "dossier de l'appli"
+        folder(context)?.let { DocumentFile.fromTreeUri(context, it)?.name } ?: context.str(R.string.downloads_folder_app)
 
     /** Dossier interne de l'appli (téléchargements en cours, et fichiers si aucun dossier n'est choisi). */
     fun appDir(context: Context): File =
