@@ -17,8 +17,9 @@ android {
         applicationId = "fr.bindzem"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.7." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // Écrits en clair : F-Droid les lit ici sans lancer Gradle. Voir « Publier une version » dans le README.
+        versionCode = 60
+        versionName = "0.8.0"
     }
 
     signingConfigs {
@@ -37,6 +38,12 @@ android {
             isMinifyEnabled = false
             signingConfig = if (hasReleaseKey) signingConfigs.getByName("bindzem") else signingConfigs.getByName("debug")
         }
+    }
+
+    // Bloc chiffré que seul Google peut lire, refusé par F-Droid.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     compileOptions {

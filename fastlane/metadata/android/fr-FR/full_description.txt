@@ -1,0 +1,23 @@
+BindZem réunit dans une seule appli tes flux d'actualité (RSS et Atom), tes podcasts et tes chaînes YouTube. Sans compte, sans publicité et sans pistage. L'interface est en français.
+
+<b>Trier d'un geste</b>
+L'Accueil montre toutes les nouveautés. Glisse à gauche pour ajouter à la liste de lecture, à droite pour retirer.
+
+<b>Lire</b>
+• Articles en texte propre, avec chargement de l'article complet quand le flux ne donne qu'un résumé
+• Taille du texte, police et fond (clair, sépia, sombre) au choix
+
+<b>Écouter et regarder</b>
+• Lecture en arrière-plan, sauts de 30 secondes et enchaînement des épisodes
+• Vidéos YouTube en son seul ou avec l'image, passages sponsorisés sautés grâce à SponsorBlock
+• Favoris téléchargés pour être écoutés sans connexion
+• Widget d'écran d'accueil
+• Lecteur pour la musique du téléphone
+
+<b>Suivre</b>
+• Ajout par l'adresse d'un flux, d'un site ou d'une chaîne, ou par recherche de podcasts et de chaînes
+• Comptes Mastodon et Bluesky
+• Import OPML, NewPipe, AntennaPod et Google Takeout, export OPML
+
+<b>Services contactés</b>
+L'appli se connecte aux sites des flux que tu suis. Elle contacte YouTube et SponsorBlock pour les vidéos, et l'annuaire de podcasts d'Apple quand tu lances une recherche en ligne.
