@@ -1,5 +1,7 @@
 package fr.bindzem.ui
 
+import fr.bindzem.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -104,10 +106,10 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
-                placeholder = { Text("Rechercher un flux") },
+                placeholder = { Text(stringResource(R.string.feed_search)) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = {
-                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, "Effacer") }
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, stringResource(R.string.action_clear)) }
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { if (q.isNotEmpty()) { focus.clearFocus(); onlineQuery = q } }),
@@ -121,25 +123,25 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
                 ) {
                     Icon(Icons.Filled.Search, null, Modifier.size(18.dp))
                     Spacer(Modifier.size(6.dp))
-                    Text("Chercher « $q » en ligne (podcasts, chaînes YouTube)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.search_online, q), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Tous") })
+                FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text(stringResource(R.string.filter_all)) })
                 FeedType.all.forEach { t ->
                     FilterChip(
                         selected = filter == t,
                         onClick = { filter = t },
-                        label = { Text(FeedType.label(t)) },
+                        label = { Text(stringResource(FeedType.label(t))) },
                         leadingIcon = { Icon(typeIcon(t), null, Modifier.size(18.dp)) },
                     )
                 }
             }
             if (shown.isEmpty()) {
-                EmptyState(if (feeds.isEmpty()) "Aucun abonnement.\nAppuie sur + pour ajouter un flux, ou importe tes abonnements (OPML, NewPipe, YouTube) depuis le menu ⋮." else if (q.isNotEmpty()) "Aucun de tes abonnements ne correspond.\nUtilise « Chercher en ligne » pour trouver de nouveaux flux." else "Aucun abonnement de ce type.")
+                EmptyState(if (feeds.isEmpty()) stringResource(R.string.feeds_empty) else if (q.isNotEmpty()) stringResource(R.string.feeds_no_match) else stringResource(R.string.feeds_none_of_type))
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
@@ -156,7 +158,7 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
         FloatingActionButton(
             onClick = { prefill = ""; showAdd = true },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        ) { Icon(Icons.Filled.Add, "Ajouter un flux") }
+        ) { Icon(Icons.Filled.Add, stringResource(R.string.feed_add)) }
     }
 
     if (showAdd) AddFeedDialog(vm, prefill) { showAdd = false }
@@ -188,7 +190,7 @@ fun FeedTile(feed: Feed, modifier: Modifier) {
                 contentAlignment = Alignment.Center,
             ) {
                 val t = if (feed.type == FeedType.VIDEO && feed.audioOnly) FeedType.AUDIO else feed.type
-                Icon(typeIcon(t), FeedType.label(t), Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(typeIcon(t), stringResource(FeedType.label(t)), Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
             }
         }
         Text(
@@ -208,11 +210,11 @@ fun AddFeedDialog(vm: MainViewModel, prefill: String, onClose: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = { if (!busy) onClose() },
-        title = { Text("Ajouter un flux") },
+        title = { Text(stringResource(R.string.feed_add)) },
         text = {
             Column {
                 Text(
-                    "Adresse d'un flux RSS, d'un site, d'un podcast ou d'une chaîne YouTube.",
+                    stringResource(R.string.feed_add_hint),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -235,9 +237,9 @@ fun AddFeedDialog(vm: MainViewModel, prefill: String, onClose: () -> Unit) {
                     busy = false
                     if (err == null) onClose() else error = err
                 }
-            }) { Text("S'abonner") }
+            }) { Text(stringResource(R.string.action_subscribe)) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Annuler") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -257,9 +259,9 @@ fun FeedErrorsDialog(vm: MainViewModel, onClose: () -> Unit) {
     val errors = vm.feedErrors.filter { e -> feeds.any { it.id == e.feed.id } }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Flux en erreur") },
+        title = { Text(stringResource(R.string.feed_errors)) },
         text = {
-            if (errors.isEmpty()) Text("Plus aucun flux en erreur.")
+            if (errors.isEmpty()) Text(stringResource(R.string.feed_errors_none))
             else LazyColumn(Modifier.heightIn(max = 480.dp)) {
                 listItems(errors, key = { it.feed.id }) { e ->
                     Column(
@@ -273,7 +275,7 @@ fun FeedErrorsDialog(vm: MainViewModel, onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.action_close)) } },
     )
 }
 
@@ -286,10 +288,10 @@ fun ChangeFeedUrlDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = { if (!busy) onClose() },
-        title = { Text("Modifier l'adresse") },
+        title = { Text(stringResource(R.string.feed_url_edit)) },
         text = {
             Column {
-                Text("Nouvelle adresse du flux, ou du site : l'appli y cherchera le flux.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.feed_url_hint), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = url, onValueChange = { url = it; error = null }, enabled = !busy,
@@ -306,9 +308,9 @@ fun ChangeFeedUrlDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
                     busy = false
                     if (err == null) onClose() else error = err
                 }
-            }) { Text("Enregistrer") }
+            }) { Text(stringResource(R.string.action_save)) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Annuler") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -323,7 +325,7 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
     val error = vm.feedErrors.firstOrNull { it.feed.id == feed.id }
     if (confirmDelete) {
         ConfirmDelete(
-            "Désabonnement de « ${feed.title} » : l'abonnement et tous ses éléments seront retirés de l'appli.",
+            stringResource(R.string.unsubscribe_confirm, feed.title),
             onYes = { vm.deleteFeed(feed); onClose() },
             onDismiss = { confirmDelete = false },
         )
@@ -334,7 +336,7 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
         title = { Text(feed.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column {
-                Text("Type", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.feed_type), style = MaterialTheme.typography.titleSmall)
                 FeedType.all.forEach { t ->
                     Row(
                         Modifier.fillMaxWidth().selectable(selected = feed.type == t, onClick = { vm.setFeedType(feed, t) }).padding(vertical = 4.dp),
@@ -342,16 +344,16 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
                     ) {
                         RadioButton(selected = feed.type == t, onClick = null)
                         Icon(typeIcon(t), null, Modifier.padding(horizontal = 8.dp).size(20.dp))
-                        Text(FeedType.label(t))
+                        Text(stringResource(FeedType.label(t)))
                     }
                 }
                 if (feed.type == FeedType.VIDEO) {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Audio seul")
+                            Text(stringResource(R.string.audio_only))
                             Text(
-                                "Lire comme un podcast, dans la liste Audio",
+                                stringResource(R.string.audio_only_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -363,9 +365,9 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Article complet")
+                            Text(stringResource(R.string.full_article))
                             Text(
-                                "Toujours charger l'article depuis le site, même si le flux en donne un long extrait",
+                                stringResource(R.string.full_article_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -374,13 +376,13 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                error?.let { Text("Erreur : ${it.reason}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                error?.let { Text(stringResource(R.string.error_reason, it.reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 Text(feed.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                TextButton(onClick = { editUrl = true }, contentPadding = PaddingValues(0.dp)) { Text("Modifier l'adresse") }
+                TextButton(onClick = { editUrl = true }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.feed_url_edit)) }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } },
-        dismissButton = { TextButton(onClick = { confirmDelete = true }) { Text("Se désabonner", color = MaterialTheme.colorScheme.error) } },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.action_close)) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.action_unsubscribe), color = MaterialTheme.colorScheme.error) } },
     )
 }
 
@@ -392,19 +394,19 @@ fun OnlineSearchDialog(vm: MainViewModel, query: String, onClose: () -> Unit) {
     LaunchedEffect(query) { result = vm.searchFeeds(query) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("« $query »", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(stringResource(R.string.quoted, query), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
             val list = result?.hits
             val failed = result?.failed.orEmpty()
             when {
                 list == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                list.isEmpty() && failed.size == 2 -> Text("La recherche n'a pas abouti. Vérifie ta connexion Internet, puis réessaie.")
-                list.isEmpty() && failed.isNotEmpty() -> Text("Aucun résultat, mais la recherche de ${failed.first()} n'a pas répondu. Réessaie plus tard.")
-                list.isEmpty() -> Text("Aucun résultat. Pour un site ou un blog, colle son adresse avec le bouton +.")
+                list.isEmpty() && failed.size == 2 -> Text(stringResource(R.string.search_failed))
+                list.isEmpty() && failed.isNotEmpty() -> Text(stringResource(R.string.search_empty_partial, stringResource(failed.first())))
+                list.isEmpty() -> Text(stringResource(R.string.search_empty))
                 else -> LazyColumn(Modifier.heightIn(max = 480.dp)) {
                     if (failed.isNotEmpty()) item {
                         Text(
-                            "La recherche de ${failed.first()} n'a pas répondu.",
+                            stringResource(R.string.search_partial, stringResource(failed.first())),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -418,7 +420,7 @@ fun OnlineSearchDialog(vm: MainViewModel, query: String, onClose: () -> Unit) {
                             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                 Text(hit.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 val st = state[hit.url]
-                                val sub = if (st != null && st != "busy" && st != "done") st else if (hit.subscribed) "Déjà abonné · ${hit.subtitle}" else hit.subtitle
+                                val sub = if (st != null && st != "busy" && st != "done") st else if (hit.subscribed) stringResource(R.string.already_subscribed) + " · " + hit.subtitle else hit.subtitle
                                 Text(
                                     sub,
                                     style = MaterialTheme.typography.bodySmall,
@@ -429,17 +431,17 @@ fun OnlineSearchDialog(vm: MainViewModel, query: String, onClose: () -> Unit) {
                             }
                             when (if (hit.subscribed) "done" else state[hit.url]) {
                                 "busy" -> CircularProgressIndicator(Modifier.size(24.dp))
-                                "done" -> Icon(Icons.Filled.CheckCircle, "Abonné", tint = MaterialTheme.colorScheme.primary)
+                                "done" -> Icon(Icons.Filled.CheckCircle, stringResource(R.string.subscribed), tint = MaterialTheme.colorScheme.primary)
                                 else -> IconButton(onClick = {
                                     state[hit.url] = "busy"
                                     vm.addFeed(hit.url) { err -> state[hit.url] = err ?: "done" }
-                                }) { Icon(Icons.Filled.AddCircle, "S'abonner", tint = MaterialTheme.colorScheme.primary) }
+                                }) { Icon(Icons.Filled.AddCircle, stringResource(R.string.action_subscribe), tint = MaterialTheme.colorScheme.primary) }
                             }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.action_close)) } },
     )
 }

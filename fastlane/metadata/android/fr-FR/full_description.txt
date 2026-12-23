@@ -1,4 +1,4 @@
-BindZem réunit dans une seule appli tes flux d'actualité (RSS et Atom), tes podcasts et tes chaînes YouTube. Sans compte, sans publicité et sans pistage. L'interface est en français.
+BindZem réunit dans une seule appli tes flux d'actualité (RSS et Atom), tes podcasts et tes chaînes YouTube. Sans compte, sans publicité et sans pistage. L'interface existe en français, anglais, espagnol, arabe, russe, chinois simplifié, hindi et japonais.
 
 <b>Trier d'un geste</b>
 L'Accueil montre toutes les nouveautés. Glisse à gauche pour ajouter à la liste de lecture, à droite pour retirer.

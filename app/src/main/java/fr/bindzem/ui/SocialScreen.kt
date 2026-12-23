@@ -1,5 +1,7 @@
 package fr.bindzem.ui
 
+import fr.bindzem.R
+import androidx.compose.ui.res.stringResource
 import android.net.Uri
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
@@ -83,7 +85,7 @@ fun SocialScreen(vm: MainViewModel) {
                             Icon(Icons.Outlined.Info, null)
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                "Seuls les réseaux Mastodon et Bluesky sont pris en charge.",
+                                stringResource(R.string.social_networks),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
@@ -117,7 +119,7 @@ fun SocialScreen(vm: MainViewModel) {
                 if (accounts.isEmpty()) item {
                     // Texte simple : une liste dans une liste ferait planter l'appli.
                     Text(
-                        "Aucun compte suivi.\nAppuie sur + pour ajouter un compte Mastodon (@nom@instance) ou Bluesky (nom.bsky.social).",
+                        stringResource(R.string.social_empty),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().padding(32.dp),
@@ -160,14 +162,14 @@ fun SocialScreen(vm: MainViewModel) {
             }
         }
         FloatingActionButton(onClick = { showAdd = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
-            Icon(Icons.Filled.Add, "Ajouter un compte")
+            Icon(Icons.Filled.Add, stringResource(R.string.social_add))
         }
     }
 
     if (showAdd) AddSocialDialog(vm) { showAdd = false }
     toDelete?.let { a ->
         ConfirmDelete(
-            "Tu ne suivras plus « ${a.title} », et ses publications seront retirées de l'appli.",
+            stringResource(R.string.social_delete_confirm, a.title),
             onYes = { vm.deleteFeed(a) },
             onDismiss = { toDelete = null },
         )
@@ -182,10 +184,10 @@ private fun AddSocialDialog(vm: MainViewModel, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = { if (!busy) onClose() },
-        title = { Text("Suivre un compte") },
+        title = { Text(stringResource(R.string.social_follow)) },
         text = {
             Column {
-                Text("Mastodon : @nom@instance\nBluesky : nom.bsky.social", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.social_hint), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.size(8.dp))
                 OutlinedTextField(value = text, onValueChange = { text = it; error = null }, singleLine = true, enabled = !busy, isError = error != null)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -200,8 +202,8 @@ private fun AddSocialDialog(vm: MainViewModel, onClose: () -> Unit) {
                     busy = false
                     if (error == null) onClose()
                 }
-            }) { Text("Ajouter") }
+            }) { Text(stringResource(R.string.action_add)) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Annuler") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

@@ -1,4 +1,4 @@
-BindZem brings your news feeds (RSS and Atom), podcasts and YouTube channels together in a single app. No account, no ads, no tracking. The interface is in French only.
+BindZem brings your news feeds (RSS and Atom), podcasts and YouTube channels together in a single app. No account, no ads, no tracking. The interface is available in English, French, Spanish, Arabic, Russian, Simplified Chinese, Hindi and Japanese.
 
 <b>Sort with a swipe</b>
 The home screen shows everything new. Swipe left to add an item to the playlist, right to dismiss it.

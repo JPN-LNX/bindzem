@@ -1,5 +1,7 @@
 package fr.bindzem.ui
 
+import fr.bindzem.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,13 +53,13 @@ fun FeedEpisodesScreen(
         topBar = {
             TopAppBar(
                 title = { Text(feed?.title ?: "", maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
-                actions = { IconButton(onClick = { options = true }) { Icon(Icons.Outlined.Settings, "Options de l'abonnement") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                actions = { IconButton(onClick = { options = true }) { Icon(Icons.Outlined.Settings, stringResource(R.string.feed_options)) } },
             )
         },
     ) { padding ->
         if (items.isEmpty()) {
-            EmptyState("Aucun épisode pour l'instant.\nTire vers le bas sur l'Accueil pour actualiser.")
+            EmptyState(stringResource(R.string.feed_empty))
         } else {
             LazyColumn(Modifier.padding(padding).fillMaxSize()) {
                 items(items, key = { "${it.id}-${it.status}" }) { item ->

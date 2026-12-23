@@ -1,5 +1,8 @@
 package fr.bindzem.ui
 
+import fr.bindzem.i18n.plural
+import fr.bindzem.i18n.str
+import fr.bindzem.R
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -29,14 +32,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val player = bz.player
     val music = bz.music
 
+    private fun str(id: Int, vararg args: Any) = getApplication<Application>().str(id, *args)
+    private fun plural(id: Int, n: Int) = getApplication<Application>().plural(id, n)
+
     fun scanMusic() = viewModelScope.launch { music.scan() }
 
     val socialItems = repo.dao.socialItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Ajoute un compte Mastodon ou Bluesky ; renvoie un message d'erreur, ou null si c'est bon. */
     suspend fun addSocial(input: String): String? = when (val r = repo.addSocial(input)) {
-        is Repository.AddResult.Added -> { say(UiMessage("Compte ajouté : ${r.feed.title}")); null }
-        is Repository.AddResult.Exists -> "Ce compte est déjà suivi"
+        is Repository.AddResult.Added -> { say(UiMessage(str(R.string.social_added, r.feed.title))); null }
+        is Repository.AddResult.Exists -> str(R.string.social_exists)
         is Repository.AddResult.Error -> r.message
     }
 
@@ -57,7 +63,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val err = repo.changeFeedUrl(feed, url)
         if (err == null) {
             feedErrors = feedErrors.filter { it.feed.id != feed.id }
-            say(UiMessage("Adresse mise à jour : ${feed.title}"))
+            say(UiMessage(str(R.string.feed_url_updated, feed.title)))
         }
         return err
     }
@@ -80,9 +86,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             refreshing = false
             feedErrors = errors
             if (errors.isNotEmpty()) {
-                say(UiMessage("$count nouveauté(s) · ${errors.size} flux en erreur", "Voir", long = true) { showFeedErrors = true })
+                say(UiMessage(plural(R.plurals.new_items, count) + " · " + plural(R.plurals.feeds_in_error, errors.size), str(R.string.action_view), long = true) { showFeedErrors = true })
             } else {
-                say(UiMessage(if (count == 0) "Rien de neuf" else "$count nouveauté(s)"))
+                say(UiMessage(if (count == 0) str(R.string.nothing_new) else plural(R.plurals.new_items, count)))
             }
         }
     }
@@ -93,7 +99,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         player.dropCurrentFeedItem(item.id)
         repo.dismiss(item.id)
         if (item.favorite || item.localPath != null) repo.setFavorite(item.id, false)
-        say(UiMessage("Épisode supprimé"))
+        say(UiMessage(str(R.string.episode_deleted)))
     }
     fun deleteCurrentEpisode(item: ItemWithFeed) = deleteEpisode(item)
 
@@ -102,7 +108,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun remove(item: ItemWithFeed) {
         viewModelScope.launch {
             repo.dismiss(item.id)
-            say(UiMessage("Élément retiré", "Annuler") {
+            say(UiMessage(str(R.string.item_removed), str(R.string.action_undo)) {
                 viewModelScope.launch { repo.restore(item.id, item.status, item.queuedAt) }
             })
         }
@@ -112,8 +118,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun queue(item: ItemWithFeed) {
         viewModelScope.launch {
             repo.queue(item.id)
-            val list = fr.bindzem.data.FeedType.label(item.listType)
-            say(UiMessage("Ajouté à la liste $list", "Annuler") {
+            val list = str(fr.bindzem.data.FeedType.label(item.listType))
+            say(UiMessage(str(R.string.queued_in, list), str(R.string.action_undo)) {
                 viewModelScope.launch { repo.restore(item.id, ItemStatus.NEW) }
             })
         }
@@ -140,11 +146,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             when (val r = repo.addFeed(url)) {
                 is Repository.AddResult.Added -> {
                     onResult(null)
-                    say(UiMessage("Abonné à ${r.feed.title}"))
+                    say(UiMessage(str(R.string.subscribed_to, r.feed.title)))
                 }
                 is Repository.AddResult.Exists -> {
                     onResult(null)
-                    say(UiMessage("Déjà abonné à ${r.feed.title}"))
+                    say(UiMessage(str(R.string.already_subscribed_to, r.feed.title)))
                 }
                 is Repository.AddResult.Error -> onResult(r.message)
             }
@@ -156,23 +162,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setFullText(feed: Feed, value: Boolean) = viewModelScope.launch { repo.setFullText(feed, value) }
     fun deleteFeed(feed: Feed) = viewModelScope.launch {
         repo.deleteFeed(feed)
-        say(UiMessage("Désabonné de ${feed.title}"))
+        say(UiMessage(str(R.string.unsubscribed_from, feed.title)))
     }
 
     fun importSubscriptions(uri: Uri) {
         viewModelScope.launch {
-            importProgress = "Import en cours…"
+            importProgress = str(R.string.import_running)
             try {
                 val cr = getApplication<Application>().contentResolver
-                val input = withContext(Dispatchers.IO) { cr.openInputStream(uri) } ?: throw Exception("Fichier illisible")
+                val input = withContext(Dispatchers.IO) { cr.openInputStream(uri) } ?: throw Exception(str(R.string.import_unreadable))
                 val r = input.use { s ->
-                    repo.importSubscriptions(s) { done, total -> importProgress = "Import : $done / $total" }
+                    repo.importSubscriptions(s) { done, total -> importProgress = str(R.string.import_progress, done, total) }
                 }
-                val skipped = if (r.skipped > 0) " · ${r.skipped} ignoré(s) (sans flux RSS)" else ""
-                val queue = if (r.queued > 0 || r.favorites > 0) " · ${r.queued} en liste de lecture · ${r.favorites} favori(s)" else ""
-                say(UiMessage("${r.added} ajouté(s) · ${r.exists} déjà présent(s) · ${r.errors} en erreur$skipped$queue"))
+                val skipped = if (r.skipped > 0) " · " + str(R.string.import_skipped, r.skipped) else ""
+                val queue = if (r.queued > 0 || r.favorites > 0) " · " + str(R.string.import_queue, r.queued, r.favorites) else ""
+                say(UiMessage(str(R.string.import_result, r.added, r.exists, r.errors) + skipped + queue))
             } catch (e: Exception) {
-                say(UiMessage("Import impossible : ${e.message}"))
+                say(UiMessage(str(R.string.import_failed, e.message ?: e.javaClass.simpleName)))
             } finally {
                 importProgress = null
             }
@@ -184,9 +190,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val cr = getApplication<Application>().contentResolver
                 withContext(Dispatchers.IO) { cr.openOutputStream(uri) }?.use { repo.exportOpml(it) }
-                say(UiMessage("Abonnements exportés"))
+                say(UiMessage(str(R.string.export_done)))
             } catch (e: Exception) {
-                say(UiMessage("Export impossible : ${e.message}"))
+                say(UiMessage(str(R.string.export_failed, e.message ?: e.javaClass.simpleName)))
             }
         }
     }

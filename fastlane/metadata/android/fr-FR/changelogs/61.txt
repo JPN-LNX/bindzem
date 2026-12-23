@@ -1,0 +1,3 @@
+• L'interface est traduite en anglais, espagnol, arabe, russe, chinois simplifié, hindi et japonais
+• La langue se choisit au premier lancement, puis dans le menu ⋮
+• Les erreurs d'ajout d'un flux sont expliquées plus clairement
