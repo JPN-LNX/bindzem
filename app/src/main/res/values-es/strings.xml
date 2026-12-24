@@ -58,7 +58,10 @@
     <string name="episode_no_description">Este episodio no tiene descripción.</string>
     <string name="read_article">Leer artículo</string>
     <string name="feed_search">Buscar una fuente</string>
-    <string name="search_online">Buscar «%s» en línea (pódcasts, canales de YouTube)</string>
+    <string name="search_online">Buscar «%s» en línea (pódcasts, YouTube)</string>
+    <string name="search_feeds">Pódcasts y canales</string>
+    <string name="search_videos">Vídeos</string>
+    <string name="search_videos_empty">No se han encontrado vídeos. Prueba con otras palabras.</string>
     <string name="filter_all">Todas</string>
     <string name="feeds_empty">No hay suscripciones.\nToca + para añadir una fuente o importa tus suscripciones (OPML, NewPipe, YouTube) desde el menú ⋮.</string>
     <string name="feeds_no_match">Ninguna de tus suscripciones coincide.\nUsa la búsqueda en línea para encontrar nuevas fuentes.</string>
@@ -91,6 +94,7 @@
     <string name="source_channels">canales de YouTube</string>
     <string name="youtube_channel">Canal de YouTube</string>
     <string name="subscribers">%s suscriptores</string>
+    <string name="views">%s visualizaciones</string>
     <string name="error_reason">Error: %s</string>
     <string name="error_host">Sitio web no encontrado: la dirección ya no existe o no hay conexión</string>
     <string name="error_timeout">El sitio web no responde (tiempo agotado)</string>

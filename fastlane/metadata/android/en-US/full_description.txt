@@ -16,6 +16,7 @@ The home screen shows everything new. Swipe left to add an item to the playlist,
 
 <b>Follow</b>
 • Add a feed, website or channel by address, or search for podcasts and channels
+• Search for YouTube videos to play or add to the playlist
 • Mastodon and Bluesky accounts
 • Import from OPML, NewPipe, AntennaPod and Google Takeout, export to OPML
 

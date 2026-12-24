@@ -1,6 +1,7 @@
 package fr.bindzem.ui
 
 import fr.bindzem.R
+import android.text.format.DateUtils
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -31,7 +33,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items as listItems
@@ -48,6 +53,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -55,22 +61,27 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import fr.bindzem.data.Feed
 import fr.bindzem.data.FeedType
+import fr.bindzem.playback.PlaybackState
 
 /** Onglet Feeds : tous les abonnements, en grille de 3 colonnes par ordre alphabétique. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -83,6 +94,8 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
     var options by remember { mutableStateOf<Feed?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var onlineQuery by remember { mutableStateOf<String?>(null) }
+    // Dernier choix « Podcasts et chaînes / Vidéos » de la recherche en ligne.
+    var onlineVideos by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
 
     LaunchedEffect(sharedUrl) {
@@ -162,7 +175,7 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
     }
 
     if (showAdd) AddFeedDialog(vm, prefill) { showAdd = false }
-    onlineQuery?.let { OnlineSearchDialog(vm, it) { onlineQuery = null } }
+    onlineQuery?.let { OnlineSearchDialog(vm, it, onlineVideos, { v -> onlineVideos = v }) { onlineQuery = null } }
     options?.let { f ->
         // On relit le flux à jour (le type peut avoir changé).
         val current = feeds.firstOrNull { it.id == f.id } ?: f
@@ -386,62 +399,186 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
     )
 }
 
-/** Résultats de la recherche en ligne : podcasts (annuaire Apple) et chaînes YouTube, avec abonnement en un appui. */
+/**
+ * Recherche en ligne. Au choix : podcasts (annuaire Apple) et chaînes YouTube, avec abonnement en un appui,
+ * ou vidéos YouTube, à lire, mettre en liste de lecture, ou dont on suit la chaîne.
+ */
 @Composable
-fun OnlineSearchDialog(vm: MainViewModel, query: String, onClose: () -> Unit) {
-    var result by remember { mutableStateOf<Repository.SearchResult?>(null) }
-    val state = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() } // url -> busy / done / message d'erreur
-    LaunchedEffect(query) { result = vm.searchFeeds(query) }
+fun OnlineSearchDialog(vm: MainViewModel, query: String, videos: Boolean, onVideosChange: (Boolean) -> Unit, onClose: () -> Unit) {
+    var feedResult by remember { mutableStateOf<Repository.SearchResult?>(null) }
+    var videoResult by remember { mutableStateOf<VideoResult?>(null) }
+    // Adresse -> busy / done / message d'erreur.
+    val subscriptions = remember { mutableStateMapOf<String, String>() }
+    val subscribe: (String) -> Unit = { url ->
+        subscriptions[url] = "busy"
+        vm.addFeed(url) { err -> subscriptions[url] = err ?: "done" }
+    }
+    LaunchedEffect(query, videos) {
+        if (videos) {
+            if (videoResult == null) videoResult = VideoResult(vm.searchVideos(query))
+        } else if (feedResult == null) feedResult = vm.searchFeeds(query)
+    }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.quoted, query), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
-            val list = result?.hits
-            val failed = result?.failed.orEmpty()
-            when {
-                list == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                list.isEmpty() && failed.size == 2 -> Text(stringResource(R.string.search_failed))
-                list.isEmpty() && failed.isNotEmpty() -> Text(stringResource(R.string.search_empty_partial, stringResource(failed.first())))
-                list.isEmpty() -> Text(stringResource(R.string.search_empty))
-                else -> LazyColumn(Modifier.heightIn(max = 480.dp)) {
-                    if (failed.isNotEmpty()) item {
-                        Text(
-                            stringResource(R.string.search_partial, stringResource(failed.first())),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                    listItems(list, key = { it.url }) { hit ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.secondaryContainer)) {
-                                if (hit.imageUrl != null) AsyncImage(hit.imageUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                else Icon(typeIcon(hit.type), null, Modifier.align(Alignment.Center))
-                            }
-                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                                Text(hit.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                val st = state[hit.url]
-                                val sub = if (st != null && st != "busy" && st != "done") st else if (hit.subscribed) stringResource(R.string.already_subscribed) + " · " + hit.subtitle else hit.subtitle
-                                Text(
-                                    sub,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (sub == st) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            when (if (hit.subscribed) "done" else state[hit.url]) {
-                                "busy" -> CircularProgressIndicator(Modifier.size(24.dp))
-                                "done" -> Icon(Icons.Filled.CheckCircle, stringResource(R.string.subscribed), tint = MaterialTheme.colorScheme.primary)
-                                else -> IconButton(onClick = {
-                                    state[hit.url] = "busy"
-                                    vm.addFeed(hit.url) { err -> state[hit.url] = err ?: "done" }
-                                }) { Icon(Icons.Filled.AddCircle, stringResource(R.string.action_subscribe), tint = MaterialTheme.colorScheme.primary) }
-                            }
-                        }
-                    }
+            Column {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(selected = !videos, onClick = { onVideosChange(false) }, label = { Text(stringResource(R.string.search_feeds)) })
+                    FilterChip(selected = videos, onClick = { onVideosChange(true) }, label = { Text(stringResource(R.string.search_videos)) })
                 }
+                if (videos) VideoResults(vm, videoResult, subscriptions, subscribe) else FeedResults(feedResult, subscriptions, subscribe)
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.action_close)) } },
     )
+}
+
+/** Vidéos trouvées ; [hits] est null si la recherche n'a pas répondu. */
+class VideoResult(val hits: List<Repository.VideoHit>?)
+
+@Composable
+private fun SearchRunning() {
+    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+}
+
+@Composable
+private fun FeedResults(result: Repository.SearchResult?, state: Map<String, String>, subscribe: (String) -> Unit) {
+    val list = result?.hits
+    val failed = result?.failed.orEmpty()
+    when {
+        list == null -> SearchRunning()
+        list.isEmpty() && failed.size == 2 -> Text(stringResource(R.string.search_failed))
+        list.isEmpty() && failed.isNotEmpty() -> Text(stringResource(R.string.search_empty_partial, stringResource(failed.first())))
+        list.isEmpty() -> Text(stringResource(R.string.search_empty))
+        else -> LazyColumn(Modifier.heightIn(max = 480.dp)) {
+            if (failed.isNotEmpty()) item {
+                Text(
+                    stringResource(R.string.search_partial, stringResource(failed.first())),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            listItems(list, key = { it.url }) { hit ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.secondaryContainer)) {
+                        if (hit.imageUrl != null) AsyncImage(hit.imageUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        else Icon(typeIcon(hit.type), null, Modifier.align(Alignment.Center))
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                        Text(hit.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val st = state[hit.url]
+                        val sub = if (st != null && st != "busy" && st != "done") st else if (hit.subscribed) stringResource(R.string.already_subscribed) + " · " + hit.subtitle else hit.subtitle
+                        Text(
+                            sub,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (sub == st) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    when (if (hit.subscribed) "done" else state[hit.url]) {
+                        "busy" -> CircularProgressIndicator(Modifier.size(24.dp))
+                        "done" -> Icon(Icons.Filled.CheckCircle, stringResource(R.string.subscribed), tint = MaterialTheme.colorScheme.primary)
+                        else -> IconButton(onClick = { subscribe(hit.url) }) {
+                            Icon(Icons.Filled.AddCircle, stringResource(R.string.action_subscribe), tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoResults(vm: MainViewModel, result: VideoResult?, state: Map<String, String>, subscribe: (String) -> Unit) {
+    val playback by vm.player.state.collectAsState()
+    val queued by vm.queued.collectAsState()
+    val queuedIds = queued.mapNotNull { it.youtubeId }.toSet()
+    val scope = rememberCoroutineScope()
+    // Vidéo lancée depuis cette fenêtre : son bouton devient Pause.
+    var started by remember { mutableStateOf<Pair<String, Long>?>(null) }
+    val list = result?.hits
+    when {
+        result == null -> SearchRunning()
+        list == null -> Text(stringResource(R.string.search_failed))
+        list.isEmpty() -> Text(stringResource(R.string.search_videos_empty))
+        else -> LazyColumn(Modifier.heightIn(max = 480.dp)) {
+            listItems(list, key = { it.id }) { hit ->
+                val current = started?.let { (video, item) -> video == hit.id && playback.itemId == item } == true
+                VideoHitRow(
+                    hit,
+                    playback = if (current) playback else null,
+                    inQueue = hit.id in queuedIds,
+                    subscription = if (hit.subscribed) "done" else hit.channelUrl?.let { state[it] },
+                    onPlay = {
+                        if (current) vm.player.togglePlay()
+                        else scope.launch { started = vm.playVideo(hit)?.let { hit.id to it } }
+                    },
+                    onQueue = { vm.queueVideo(hit) },
+                    onSubscribe = hit.channelUrl?.let { url -> { subscribe(url) } },
+                )
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+/** Vidéo trouvée. [playback] : état du lecteur si c'est elle qui joue ; [subscription] : null, busy, done ou message d'erreur. */
+@Composable
+fun VideoHitRow(
+    hit: Repository.VideoHit, playback: PlaybackState?, inQueue: Boolean, subscription: String?,
+    onPlay: () -> Unit, onQueue: () -> Unit, onSubscribe: (() -> Unit)?,
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Row {
+            Box(Modifier.width(104.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.secondaryContainer)) {
+                AsyncImage(hit.thumbnail, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Text(
+                    formatTime(hit.durationSec * 1000),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(4.dp))
+                        .background(Color.Black.copy(alpha = 0.75f)).padding(horizontal = 4.dp),
+                )
+            }
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(hit.title, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                val date = if (hit.published > 0) DateUtils.getRelativeTimeSpanString(hit.published).toString() else null
+                Text(
+                    listOfNotNull(hit.channel, hit.views, date).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (subscription != null && subscription != "busy" && subscription != "done") Text(
+            subscription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
+                IconButton(onClick = onPlay) {
+                    if (playback != null) PlayPauseIcon(playback, 24.dp) else Icon(Icons.Filled.PlayArrow, stringResource(R.string.player_play))
+                }
+                IconButton(enabled = !inQueue, onClick = onQueue) {
+                    if (inQueue) Icon(Icons.AutoMirrored.Outlined.PlaylistAddCheck, stringResource(R.string.queue_in))
+                    else Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, stringResource(R.string.queue_add))
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            when (subscription) {
+                "busy" -> CircularProgressIndicator(Modifier.padding(horizontal = 12.dp).size(24.dp))
+                "done" -> Text(
+                    stringResource(R.string.subscribed), style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                else -> if (onSubscribe != null) TextButton(onClick = onSubscribe) { Text(stringResource(R.string.action_subscribe)) }
+            }
+        }
+    }
 }

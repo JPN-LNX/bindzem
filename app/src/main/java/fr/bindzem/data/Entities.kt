@@ -49,7 +49,15 @@ data class Feed(
     val lastRefresh: Long = 0,
     /** Flux d'actu : toujours charger l'article complet depuis le site (comme Feeder). */
     @ColumnInfo(defaultValue = "0") val fullText: Boolean = false,
-)
+) {
+    companion object {
+        /**
+         * Début de l'adresse d'un flux caché : il range les vidéos lues ou mises en liste depuis la recherche,
+         * quand leur chaîne n'est pas suivie. Il n'est ni affiché, ni actualisé, ni exporté.
+         */
+        const val SEARCH_PREFIX = "bindzem-search:"
+    }
+}
 
 @Entity(
     tableName = "items",

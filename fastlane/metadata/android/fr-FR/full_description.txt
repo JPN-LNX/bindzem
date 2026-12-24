@@ -16,6 +16,7 @@ L'Accueil montre toutes les nouveautés. Glisse à gauche pour ajouter à la lis
 
 <b>Suivre</b>
 • Ajout par l'adresse d'un flux, d'un site ou d'une chaîne, ou par recherche de podcasts et de chaînes
+• Recherche de vidéos YouTube, à lire ou à ajouter à la liste de lecture
 • Comptes Mastodon et Bluesky
 • Import OPML, NewPipe, AntennaPod et Google Takeout, export OPML
 

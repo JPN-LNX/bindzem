@@ -58,7 +58,10 @@
     <string name="episode_no_description">इस एपिसोड का कोई विवरण नहीं है।</string>
     <string name="read_article">लेख पढ़ें</string>
     <string name="feed_search">फ़ीड खोजें</string>
-    <string name="search_online">“%s” ऑनलाइन खोजें (पॉडकास्ट, YouTube चैनल)</string>
+    <string name="search_online">“%s” ऑनलाइन खोजें (पॉडकास्ट, YouTube)</string>
+    <string name="search_feeds">पॉडकास्ट और चैनल</string>
+    <string name="search_videos">वीडियो</string>
+    <string name="search_videos_empty">कोई वीडियो नहीं मिला। दूसरे शब्द आज़माएं।</string>
     <string name="filter_all">सभी</string>
     <string name="feeds_empty">कोई सदस्यता नहीं है।\nफ़ीड जोड़ने के लिए + पर टैप करें या ⋮ मेन्यू से अपनी सदस्यताएं (OPML, NewPipe, YouTube) इंपोर्ट करें।</string>
     <string name="feeds_no_match">आपकी कोई सदस्यता मेल नहीं खाती।\nनई फ़ीड ढूंढने के लिए ऑनलाइन खोज का इस्तेमाल करें।</string>
@@ -91,6 +94,7 @@
     <string name="source_channels">YouTube चैनल</string>
     <string name="youtube_channel">YouTube चैनल</string>
     <string name="subscribers">%s सदस्य</string>
+    <string name="views">%s बार देखा गया</string>
     <string name="error_reason">गड़बड़ी: %s</string>
     <string name="error_host">वेबसाइट नहीं मिली: पता अब मौजूद नहीं है या कनेक्शन नहीं है</string>
     <string name="error_timeout">वेबसाइट जवाब नहीं दे रही (समय खत्म)</string>

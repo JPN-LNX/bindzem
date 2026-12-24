@@ -58,7 +58,10 @@
     <string name="episode_no_description">Pas de description pour cet épisode.</string>
     <string name="read_article">Lire l\'article</string>
     <string name="feed_search">Rechercher un flux</string>
-    <string name="search_online">Chercher « %s » en ligne (podcasts, chaînes YouTube)</string>
+    <string name="search_online">Chercher « %s » en ligne (podcasts, YouTube)</string>
+    <string name="search_feeds">Podcasts et chaînes</string>
+    <string name="search_videos">Vidéos</string>
+    <string name="search_videos_empty">Aucune vidéo trouvée. Essaie avec d\'autres mots.</string>
     <string name="filter_all">Tous</string>
     <string name="feeds_empty">Aucun abonnement.\nAppuie sur + pour ajouter un flux, ou importe tes abonnements (OPML, NewPipe, YouTube) depuis le menu ⋮.</string>
     <string name="feeds_no_match">Aucun de tes abonnements ne correspond.\nUtilise « Chercher en ligne » pour trouver de nouveaux flux.</string>
@@ -91,6 +94,7 @@
     <string name="source_channels">chaînes YouTube</string>
     <string name="youtube_channel">Chaîne YouTube</string>
     <string name="subscribers">%s abonnés</string>
+    <string name="views">%s vues</string>
     <string name="error_reason">Erreur : %s</string>
     <string name="error_host">Site introuvable : adresse disparue, ou pas de connexion</string>
     <string name="error_timeout">Le site ne répond pas (délai dépassé)</string>
