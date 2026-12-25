@@ -182,7 +182,8 @@ class Repository(context: Context) {
             val titles = feeds.map { it.type to it.title.trim().lowercase() }.toSet()
             val p = podcasts.await()
             val c = channels.await()
-            val hits = (p.getOrDefault(emptyList()) + c.getOrDefault(emptyList())).map { h ->
+            // L'annuaire Apple donne parfois plusieurs fois le même flux : affiché deux fois, il ferait planter la liste.
+            val hits = (p.getOrDefault(emptyList()) + c.getOrDefault(emptyList())).distinctBy { feedKey(it.url) }.map { h ->
                 val known = feedKey(h.url) in keys || (h.type to h.title.trim().lowercase()) in titles
                 if (known) h.copy(subscribed = true) else h
             }

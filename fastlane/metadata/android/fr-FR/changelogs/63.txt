@@ -1,0 +1,1 @@
+• Correction : l'appli se fermait après certaines recherches en ligne, quand un même podcast apparaissait plusieurs fois

@@ -1,0 +1,1 @@
+• Fixed: the app closed after some online searches, when the same podcast was listed several times
