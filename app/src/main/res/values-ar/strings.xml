@@ -149,6 +149,7 @@
     <string name="player_back_30">رجوع 30 ثانية</string>
     <string name="player_forward_30">تقديم 30 ثانية</string>
     <string name="player_show_video">عرض الفيديو</string>
+    <string name="playback_failed">تعذّر التشغيل: %s</string>
     <string name="widget_idle">لا شيء قيد التشغيل</string>
     <string name="widget_description">التشغيل والإيقاف والانتقال ±30 ثانية دون فتح التطبيق</string>
     <string name="music_tracks">المقاطع</string>

@@ -149,6 +149,7 @@
     <string name="player_back_30">Reculer de 30 secondes</string>
     <string name="player_forward_30">Avancer de 30 secondes</string>
     <string name="player_show_video">Afficher la vidéo</string>
+    <string name="playback_failed">Lecture impossible : %s</string>
     <string name="widget_idle">Rien en lecture</string>
     <string name="widget_description">Lecture, pause et ±30 s sans ouvrir l\'appli</string>
     <string name="music_tracks">Morceaux</string>

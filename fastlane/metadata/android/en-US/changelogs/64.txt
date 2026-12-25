@@ -1,0 +1,2 @@
+• Videos you find now play like those from your channels: the search window closes and the player appears
+• If playback fails, the reason is shown

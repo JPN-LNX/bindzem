@@ -150,6 +150,7 @@
     <string name="player_back_30">Back 30 seconds</string>
     <string name="player_forward_30">Forward 30 seconds</string>
     <string name="player_show_video">Show video</string>
+    <string name="playback_failed">Playback failed: %s</string>
     <string name="widget_idle">Nothing playing</string>
     <string name="widget_description">Play, pause and skip ±30 s without opening the app</string>
     <string name="music_tracks">Tracks</string>
