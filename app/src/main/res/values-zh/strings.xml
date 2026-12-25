@@ -58,7 +58,10 @@
     <string name="episode_no_description">该单集没有简介。</string>
     <string name="read_article">阅读文章</string>
     <string name="feed_search">搜索订阅源</string>
-    <string name="search_online">在线搜索“%s”（播客、YouTube 频道）</string>
+    <string name="search_online">在线搜索“%s”（播客、YouTube）</string>
+    <string name="search_feeds">播客和频道</string>
+    <string name="search_videos">视频</string>
+    <string name="search_videos_empty">未找到视频。请换个关键词试试。</string>
     <string name="filter_all">全部</string>
     <string name="feeds_empty">暂无订阅。\n点按 + 添加订阅源，或从 ⋮ 菜单导入订阅（OPML、NewPipe、YouTube）。</string>
     <string name="feeds_no_match">没有匹配的订阅。\n可使用在线搜索查找新的订阅源。</string>
@@ -91,6 +94,7 @@
     <string name="source_channels">YouTube 频道</string>
     <string name="youtube_channel">YouTube 频道</string>
     <string name="subscribers">%s 位订阅者</string>
+    <string name="views">%s 次观看</string>
     <string name="error_reason">错误：%s</string>
     <string name="error_host">找不到网站：地址已失效或没有网络连接</string>
     <string name="error_timeout">网站没有响应（超时）</string>

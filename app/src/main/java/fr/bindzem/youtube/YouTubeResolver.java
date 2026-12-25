@@ -10,8 +10,10 @@ import org.schabi.newpipe.extractor.localization.ContentCountry;
 import org.schabi.newpipe.extractor.localization.Localization;
 import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.AudioTrackType;
+import org.schabi.newpipe.extractor.stream.ContentAvailability;
 import org.schabi.newpipe.extractor.stream.DeliveryMethod;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
+import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.extractor.stream.VideoStream;
 
 import java.io.ByteArrayOutputStream;
@@ -140,6 +142,60 @@ public final class YouTubeResolver {
             out.add(new Channel(c.getName(), c.getUrl(), thumb, c.getSubscriberCount()));
         }
         return out;
+    }
+
+    /** Vidéo trouvée par la recherche. channelUrl peut être null ; views vaut -1 et published 0 si inconnus. */
+    public static final class Video {
+        public final String id;
+        public final String title;
+        public final String channel;
+        public final String channelUrl;
+        public final String description;
+        public final long durationSec;
+        public final long views;
+        public final long published;
+
+        Video(String id, String title, String channel, String channelUrl, String description,
+              long durationSec, long views, long published) {
+            this.id = id;
+            this.title = title;
+            this.channel = channel;
+            this.channelUrl = channelUrl;
+            this.description = description;
+            this.durationSec = durationSec;
+            this.views = views;
+            this.published = published;
+        }
+    }
+
+    /**
+     * Recherche de vidéos YouTube par mots-clés, sans les Shorts, ni ce que l'appli ne sait pas lire :
+     * directs, premières à venir (sans durée) et vidéos payantes. Appel réseau bloquant.
+     */
+    public static List<Video> searchVideos(String query) throws Exception {
+        init();
+        org.schabi.newpipe.extractor.search.SearchInfo info = org.schabi.newpipe.extractor.search.SearchInfo.getInfo(
+                ServiceList.YouTube,
+                ServiceList.YouTube.getSearchQHFactory().fromQuery(
+                        query,
+                        java.util.Collections.singletonList(
+                                org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.VIDEOS),
+                        ""));
+        Map<String, Video> out = new java.util.LinkedHashMap<>();
+        for (org.schabi.newpipe.extractor.InfoItem item : info.getRelatedItems()) {
+            if (!(item instanceof StreamInfoItem)) continue;
+            StreamInfoItem v = (StreamInfoItem) item;
+            ContentAvailability access = v.getContentAvailability();
+            if (v.isShortFormContent() || v.getDuration() <= 0
+                    || access == ContentAvailability.MEMBERSHIP || access == ContentAvailability.PAID) continue;
+            String id = ServiceList.YouTube.getStreamLHFactory().fromUrl(v.getUrl()).getId();
+            String channelUrl = v.getUploaderUrl();
+            if (channelUrl != null && channelUrl.isEmpty()) channelUrl = null;
+            long published = v.getUploadDate() == null ? 0 : v.getUploadDate().getInstant().toEpochMilli();
+            out.putIfAbsent(id, new Video(id, v.getName(), v.getUploaderName() == null ? "" : v.getUploaderName(), channelUrl,
+                    v.getShortDescription(), v.getDuration(), v.getViewCount(), published));
+        }
+        return new ArrayList<>(out.values());
     }
 
     /** Connexion HTTP utilisée par NewPipeExtractor. */

@@ -58,7 +58,10 @@
     <string name="episode_no_description">У этого выпуска нет описания.</string>
     <string name="read_article">Читать статью</string>
     <string name="feed_search">Поиск ленты</string>
-    <string name="search_online">Искать «%s» в интернете (подкасты, каналы YouTube)</string>
+    <string name="search_online">Искать «%s» в интернете (подкасты, YouTube)</string>
+    <string name="search_feeds">Подкасты и каналы</string>
+    <string name="search_videos">Видео</string>
+    <string name="search_videos_empty">Видео не найдены. Попробуйте другие слова.</string>
     <string name="filter_all">Все</string>
     <string name="feeds_empty">Подписок нет.\nНажмите +, чтобы добавить ленту, или импортируйте подписки (OPML, NewPipe, YouTube) из меню ⋮.</string>
     <string name="feeds_no_match">Среди ваших подписок ничего не найдено.\nНовые ленты можно найти поиском в интернете.</string>
@@ -91,6 +94,7 @@
     <string name="source_channels">каналы YouTube</string>
     <string name="youtube_channel">Канал YouTube</string>
     <string name="subscribers">подписчики: %s</string>
+    <string name="views">просмотры: %s</string>
     <string name="error_reason">Ошибка: %s</string>
     <string name="error_host">Сайт не найден: адрес больше не существует или нет подключения</string>
     <string name="error_timeout">Сайт не отвечает (время ожидания истекло)</string>

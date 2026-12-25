@@ -59,7 +59,10 @@
     <string name="episode_no_description">No description for this episode.</string>
     <string name="read_article">Read article</string>
     <string name="feed_search">Search feeds</string>
-    <string name="search_online">Search online for “%s” (podcasts, YouTube channels)</string>
+    <string name="search_online">Search online for “%s” (podcasts, YouTube)</string>
+    <string name="search_feeds">Podcasts and channels</string>
+    <string name="search_videos">Videos</string>
+    <string name="search_videos_empty">No videos found. Try other words.</string>
     <string name="filter_all">All</string>
     <string name="feeds_empty">No subscriptions.\nTap + to add a feed, or import your subscriptions (OPML, NewPipe, YouTube) from the ⋮ menu.</string>
     <string name="feeds_no_match">None of your subscriptions match.\nUse the online search to find new feeds.</string>
@@ -92,6 +95,7 @@
     <string name="source_channels">YouTube channels</string>
     <string name="youtube_channel">YouTube channel</string>
     <string name="subscribers">%s subscribers</string>
+    <string name="views">%s views</string>
     <string name="error_reason">Error: %s</string>
     <string name="error_host">Website not found: the address no longer exists, or there is no connection</string>
     <string name="error_timeout">The website is not responding (timed out)</string>

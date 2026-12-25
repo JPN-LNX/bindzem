@@ -190,6 +190,71 @@ class Repository(context: Context) {
         }
     }
 
+    /** Vidéo YouTube trouvée en ligne. [views] : nombre de vues déjà mis en forme ; [published] : 0 si inconnu. */
+    data class VideoHit(
+        val id: String,
+        val title: String,
+        val channel: String,
+        val channelUrl: String?,
+        val description: String?,
+        val durationSec: Long,
+        val views: String?,
+        val published: Long,
+        val subscribed: Boolean,
+    ) {
+        val thumbnail get() = "https://i.ytimg.com/vi/$id/mqdefault.jpg"
+    }
+
+    /** Recherche de vidéos YouTube par mots-clés (NewPipeExtractor). Renvoie null si la recherche n'a pas répondu. */
+    suspend fun searchVideos(query: String): List<VideoHit>? = withContext(Dispatchers.IO) {
+        val found = runCatching { fr.bindzem.youtube.YouTubeResolver.searchVideos(query) }.getOrElse { return@withContext null }
+        val keys = dao.allFeeds().flatMap { listOfNotNull(it.url, it.siteUrl) }.map(::feedKey).toSet()
+        found.map { v ->
+            VideoHit(
+                id = v.id,
+                title = v.title,
+                channel = v.channel,
+                channelUrl = v.channelUrl,
+                description = v.description,
+                durationSec = v.durationSec,
+                views = if (v.views >= 0) appContext.str(R.string.views, formatCount(v.views)) else null,
+                published = v.published,
+                subscribed = v.channelUrl?.let { feedKey(it) in keys } == true,
+            )
+        }
+    }
+
+    /**
+     * Élément correspondant à une vidéo trouvée, créé au besoin : dans le flux de sa chaîne si elle est suivie,
+     * sinon dans un flux caché à son nom. Il n'arrive pas dans les nouveautés de l'Accueil.
+     */
+    suspend fun videoItem(hit: VideoHit): ItemWithFeed? = withContext(Dispatchers.IO) {
+        dao.itemByYoutubeId(hit.id)?.let { return@withContext it }
+        val key = feedKey(hit.channelUrl ?: hit.channel)
+        val feedId = dao.allFeeds().firstOrNull { f -> listOfNotNull(f.url, f.siteUrl).any { feedKey(it) == key } }?.id
+            ?: (Feed.SEARCH_PREFIX + key).let { url ->
+                dao.insertFeed(Feed(url = url, title = hit.channel, siteUrl = hit.channelUrl, type = FeedType.VIDEO, typeLocked = true))
+                dao.feedByUrl(url)?.id
+            } ?: return@withContext null
+        dao.insertItems(
+            listOf(
+                Item(
+                    feedId = feedId,
+                    guid = "yt:video:${hit.id}", // Le même que dans le flux de la chaîne : pas de doublon.
+                    title = hit.title,
+                    link = "https://www.youtube.com/watch?v=${hit.id}",
+                    content = hit.description,
+                    pubDate = if (hit.published > 0) hit.published else System.currentTimeMillis(),
+                    youtubeId = hit.id,
+                    imageUrl = "https://i.ytimg.com/vi/${hit.id}/hqdefault.jpg",
+                    durationSec = hit.durationSec,
+                    status = ItemStatus.DONE,
+                )
+            )
+        )
+        dao.itemByYoutubeId(hit.id)
+    }
+
     /** « 1,2 M » en français, « 1.2M » en anglais, « 120万 » en chinois. */
     private fun formatCount(n: Long): String = android.icu.text.CompactDecimalFormat.getInstance(
         java.util.Locale.forLanguageTag(Lang.current(appContext)), android.icu.text.CompactDecimalFormat.CompactStyle.SHORT,
@@ -239,6 +304,11 @@ class Repository(context: Context) {
             )
             val id = dao.insertFeed(feed)
             if (id <= 0) return@withContext AddResult.Error(appContext.str(R.string.error_feed_exists))
+            // Vidéos de cette chaîne déjà trouvées par la recherche : elles rejoignent l'abonnement, avec leur place en liste.
+            dao.feedByUrl(Feed.SEARCH_PREFIX + feedKey(url))?.let { hidden ->
+                dao.moveItems(hidden.id, id)
+                dao.deleteFeed(hidden.id)
+            }
             dao.insertItems(parsed.items.map { it.toItem(id) })
             // Pour ne pas noyer l'Accueil, seuls les 3 derniers éléments d'un nouveau flux arrivent dans les nouveautés.
             dao.trimNewOnFirstLoad(id, 3)

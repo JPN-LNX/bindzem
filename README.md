@@ -51,6 +51,10 @@ Les textes sont dans `app/src/main/res/values*/strings.xml` : l'anglais, qui ser
 
 Il mène à GitHub Sponsors. Il est masqué tant que la page n'est pas validée : passer ensuite `DONATE_READY` à `true` dans `LanguageScreen.kt`.
 
+## Ajouté en 0.10
+
+- Recherche de vidéos YouTube : dans Feeds, « Chercher en ligne » propose « Podcasts et chaînes » ou « Vidéos ». Une vidéo trouvée peut être lue, ajoutée à la liste de lecture, ou servir à s'abonner à sa chaîne. Les Shorts et les directs ne sont pas proposés.
+
 ## Prévu ensuite
 
 - Import des abonnements NewPipe (.json) et YouTube (Google Takeout).

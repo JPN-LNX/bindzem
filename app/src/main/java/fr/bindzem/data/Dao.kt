@@ -17,10 +17,11 @@ private const val SELECT_WITH_FEED = """
 @Dao
 interface BzDao {
     // Flux
-    @Query("SELECT * FROM feeds ORDER BY title COLLATE NOCASE")
+    @Query("SELECT * FROM feeds WHERE url NOT LIKE '${Feed.SEARCH_PREFIX}%' ORDER BY title COLLATE NOCASE")
     fun feeds(): Flow<List<Feed>>
 
-    @Query("SELECT * FROM feeds")
+    /** Tous les abonnements (sans les flux cachés de la recherche de vidéos). */
+    @Query("SELECT * FROM feeds WHERE url NOT LIKE '${Feed.SEARCH_PREFIX}%'")
     suspend fun allFeeds(): List<Feed>
 
     @Query("SELECT * FROM feeds WHERE id = :id")
@@ -41,6 +42,10 @@ interface BzDao {
     // Éléments
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertItems(items: List<Item>): List<Long>
+
+    /** Donne les éléments d'un flux à un autre. */
+    @Query("UPDATE items SET feedId = :to WHERE feedId = :from")
+    suspend fun moveItems(from: Long, to: Long)
 
     @Query("SELECT COUNT(*) FROM items WHERE feedId = :feedId")
     suspend fun itemCount(feedId: Long): Int
@@ -66,6 +71,10 @@ interface BzDao {
 
     @Query("$SELECT_WITH_FEED WHERE i.id = :id")
     suspend fun itemWithFeed(id: Long): ItemWithFeed?
+
+    /** Vidéo YouTube déjà connue de l'appli : celle de la liste de lecture d'abord. */
+    @Query("$SELECT_WITH_FEED WHERE i.youtubeId = :videoId ORDER BY i.status = 'QUEUED' DESC, i.id LIMIT 1")
+    suspend fun itemByYoutubeId(videoId: String): ItemWithFeed?
 
     @Query("$SELECT_WITH_FEED WHERE i.id IN (:ids)")
     suspend fun itemsWithFeed(ids: List<Long>): List<ItemWithFeed>

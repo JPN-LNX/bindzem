@@ -58,7 +58,10 @@
     <string name="episode_no_description">لا يوجد وصف لهذه الحلقة.</string>
     <string name="read_article">قراءة المقال</string>
     <string name="feed_search">البحث عن خلاصة</string>
-    <string name="search_online">البحث عن «%s» على الإنترنت (بودكاست وقنوات YouTube)</string>
+    <string name="search_online">البحث عن «%s» على الإنترنت (بودكاست وYouTube)</string>
+    <string name="search_feeds">البودكاست والقنوات</string>
+    <string name="search_videos">الفيديوهات</string>
+    <string name="search_videos_empty">لم يُعثر على فيديوهات. جرّب كلمات أخرى.</string>
     <string name="filter_all">الكل</string>
     <string name="feeds_empty">لا توجد اشتراكات.\nالمس + لإضافة خلاصة، أو استورد اشتراكاتك (OPML وNewPipe وYouTube) من القائمة ⋮.</string>
     <string name="feeds_no_match">لا يوجد اشتراك مطابق.\nاستخدم البحث على الإنترنت للعثور على خلاصات جديدة.</string>
@@ -91,6 +94,7 @@
     <string name="source_channels">قنوات YouTube</string>
     <string name="youtube_channel">قناة YouTube</string>
     <string name="subscribers">المشتركون: %s</string>
+    <string name="views">المشاهدات: %s</string>
     <string name="error_reason">خطأ: %s</string>
     <string name="error_host">تعذّر العثور على الموقع: العنوان لم يعد موجودًا أو لا يوجد اتصال</string>
     <string name="error_timeout">الموقع لا يستجيب (انتهت المهلة)</string>

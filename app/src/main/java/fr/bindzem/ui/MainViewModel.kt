@@ -12,7 +12,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.bindzem.BindZemApp
 import fr.bindzem.data.Feed
-import fr.bindzem.data.ItemStatus
 import fr.bindzem.data.ItemWithFeed
 import fr.bindzem.data.Repository
 import fr.bindzem.playback.PlaybackService
@@ -127,7 +126,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             repo.queue(item.id)
             val list = str(fr.bindzem.data.FeedType.label(item.listType))
             say(UiMessage(str(R.string.queued_in, list), str(R.string.action_undo)) {
-                viewModelScope.launch { repo.restore(item.id, ItemStatus.NEW) }
+                viewModelScope.launch { repo.restore(item.id, item.status) }
             })
         }
     }
@@ -147,6 +146,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     suspend fun searchFeeds(query: String) = repo.searchFeeds(query)
+    suspend fun searchVideos(query: String) = repo.searchVideos(query)
+
+    /** Lit une vidéo trouvée en ligne ; renvoie l'identifiant de l'élément lu. */
+    suspend fun playVideo(hit: Repository.VideoHit): Long? {
+        val item = repo.videoItem(hit) ?: return null
+        player.playList(listOf(item), 0, asVideo = item.listType == fr.bindzem.data.FeedType.VIDEO)
+        return item.id
+    }
+
+    fun queueVideo(hit: Repository.VideoHit) = viewModelScope.launch { repo.videoItem(hit)?.let { queue(it) } }
 
     fun addFeed(url: String, onResult: (String?) -> Unit) {
         viewModelScope.launch {

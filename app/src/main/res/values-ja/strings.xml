@@ -58,7 +58,10 @@
     <string name="episode_no_description">このエピソードの説明はありません。</string>
     <string name="read_article">記事を読む</string>
     <string name="feed_search">フィードを検索</string>
-    <string name="search_online">「%s」をオンライン検索（ポッドキャスト、YouTube チャンネル）</string>
+    <string name="search_online">「%s」をオンライン検索（ポッドキャスト、YouTube）</string>
+    <string name="search_feeds">ポッドキャストとチャンネル</string>
+    <string name="search_videos">動画</string>
+    <string name="search_videos_empty">動画が見つかりません。別の言葉でお試しください。</string>
     <string name="filter_all">すべて</string>
     <string name="feeds_empty">登録はありません。\n+ をタップしてフィードを追加するか、⋮ メニューから登録（OPML、NewPipe、YouTube）をインポートしてください。</string>
     <string name="feeds_no_match">一致する登録はありません。\nオンライン検索で新しいフィードを探せます。</string>
@@ -91,6 +94,7 @@
     <string name="source_channels">YouTube チャンネル</string>
     <string name="youtube_channel">YouTube チャンネル</string>
     <string name="subscribers">登録者 %s 人</string>
+    <string name="views">%s 回視聴</string>
     <string name="error_reason">エラー：%s</string>
     <string name="error_host">サイトが見つかりません：アドレスが存在しないか、接続がありません</string>
     <string name="error_timeout">サイトが応答しません（タイムアウト）</string>
