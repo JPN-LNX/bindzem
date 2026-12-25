@@ -68,7 +68,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,12 +80,12 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import fr.bindzem.data.Feed
 import fr.bindzem.data.FeedType
-import fr.bindzem.playback.PlaybackState
+import fr.bindzem.data.ItemWithFeed
 
 /** Onglet Feeds : tous les abonnements, en grille de 3 colonnes par ordre alphabétique. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit, onOpenFeed: (Long) -> Unit) {
+fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit, onOpenFeed: (Long) -> Unit, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
     val feeds by vm.feeds.collectAsState()
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
@@ -175,7 +174,11 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
     }
 
     if (showAdd) AddFeedDialog(vm, prefill) { showAdd = false }
-    onlineQuery?.let { OnlineSearchDialog(vm, it, onlineVideos, { v -> onlineVideos = v }) { onlineQuery = null } }
+    onlineQuery?.let { OnlineSearchDialog(vm, it, onlineVideos, { v -> onlineVideos = v }, onPlay = { hit ->
+            // La fenêtre se ferme : le mini-lecteur et les messages d'erreur sont visibles.
+            onlineQuery = null
+            vm.openVideo(hit) { item -> onOpen(item, listOf(item)) }
+        }) { onlineQuery = null } }
     options?.let { f ->
         // On relit le flux à jour (le type peut avoir changé).
         val current = feeds.firstOrNull { it.id == f.id } ?: f
@@ -404,7 +407,7 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
  * ou vidéos YouTube, à lire, mettre en liste de lecture, ou dont on suit la chaîne.
  */
 @Composable
-fun OnlineSearchDialog(vm: MainViewModel, query: String, videos: Boolean, onVideosChange: (Boolean) -> Unit, onClose: () -> Unit) {
+fun OnlineSearchDialog(vm: MainViewModel, query: String, videos: Boolean, onVideosChange: (Boolean) -> Unit, onPlay: (Repository.VideoHit) -> Unit, onClose: () -> Unit) {
     var feedResult by remember { mutableStateOf<Repository.SearchResult?>(null) }
     var videoResult by remember { mutableStateOf<VideoResult?>(null) }
     // Adresse -> busy / done / message d'erreur.
@@ -430,7 +433,7 @@ fun OnlineSearchDialog(vm: MainViewModel, query: String, videos: Boolean, onVide
                     FilterChip(selected = !videos, onClick = { onVideosChange(false) }, label = { Text(stringResource(R.string.search_feeds)) })
                     FilterChip(selected = videos, onClick = { onVideosChange(true) }, label = { Text(stringResource(R.string.search_videos)) })
                 }
-                if (videos) VideoResults(vm, videoResult, subscriptions, subscribe) else FeedResults(feedResult, subscriptions, subscribe)
+                if (videos) VideoResults(vm, videoResult, subscriptions, onPlay, subscribe) else FeedResults(feedResult, subscriptions, subscribe)
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.action_close)) } },
@@ -494,13 +497,9 @@ private fun FeedResults(result: Repository.SearchResult?, state: Map<String, Str
 }
 
 @Composable
-private fun VideoResults(vm: MainViewModel, result: VideoResult?, state: Map<String, String>, subscribe: (String) -> Unit) {
-    val playback by vm.player.state.collectAsState()
+private fun VideoResults(vm: MainViewModel, result: VideoResult?, state: Map<String, String>, onPlay: (Repository.VideoHit) -> Unit, subscribe: (String) -> Unit) {
     val queued by vm.queued.collectAsState()
     val queuedIds = queued.mapNotNull { it.youtubeId }.toSet()
-    val scope = rememberCoroutineScope()
-    // Vidéo lancée depuis cette fenêtre : son bouton devient Pause.
-    var started by remember { mutableStateOf<Pair<String, Long>?>(null) }
     val list = result?.hits
     when {
         result == null -> SearchRunning()
@@ -508,16 +507,11 @@ private fun VideoResults(vm: MainViewModel, result: VideoResult?, state: Map<Str
         list.isEmpty() -> Text(stringResource(R.string.search_videos_empty))
         else -> LazyColumn(Modifier.heightIn(max = 480.dp)) {
             listItems(list, key = { it.id }) { hit ->
-                val current = started?.let { (video, item) -> video == hit.id && playback.itemId == item } == true
                 VideoHitRow(
                     hit,
-                    playback = if (current) playback else null,
                     inQueue = hit.id in queuedIds,
                     subscription = if (hit.subscribed) "done" else hit.channelUrl?.let { state[it] },
-                    onPlay = {
-                        if (current) vm.player.togglePlay()
-                        else scope.launch { started = vm.playVideo(hit)?.let { hit.id to it } }
-                    },
+                    onPlay = { onPlay(hit) },
                     onQueue = { vm.queueVideo(hit) },
                     onSubscribe = hit.channelUrl?.let { url -> { subscribe(url) } },
                 )
@@ -527,14 +521,14 @@ private fun VideoResults(vm: MainViewModel, result: VideoResult?, state: Map<Str
     }
 }
 
-/** Vidéo trouvée. [playback] : état du lecteur si c'est elle qui joue ; [subscription] : null, busy, done ou message d'erreur. */
+/** Vidéo trouvée. [subscription] : null, busy, done ou message d'erreur. */
 @Composable
 fun VideoHitRow(
-    hit: Repository.VideoHit, playback: PlaybackState?, inQueue: Boolean, subscription: String?,
+    hit: Repository.VideoHit, inQueue: Boolean, subscription: String?,
     onPlay: () -> Unit, onQueue: () -> Unit, onSubscribe: (() -> Unit)?,
 ) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Row {
+        Row(Modifier.clickable(onClick = onPlay)) {
             Box(Modifier.width(104.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.secondaryContainer)) {
                 AsyncImage(hit.thumbnail, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Text(
@@ -563,7 +557,7 @@ fun VideoHitRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
                 IconButton(onClick = onPlay) {
-                    if (playback != null) PlayPauseIcon(playback, 24.dp) else Icon(Icons.Filled.PlayArrow, stringResource(R.string.player_play))
+                    Icon(Icons.Filled.PlayArrow, stringResource(R.string.player_play))
                 }
                 IconButton(enabled = !inQueue, onClick = onQueue) {
                     if (inQueue) Icon(Icons.AutoMirrored.Outlined.PlaylistAddCheck, stringResource(R.string.queue_in))

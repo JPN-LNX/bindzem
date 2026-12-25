@@ -149,6 +149,7 @@
     <string name="player_back_30">30 सेकंड पीछे</string>
     <string name="player_forward_30">30 सेकंड आगे</string>
     <string name="player_show_video">वीडियो दिखाएं</string>
+    <string name="playback_failed">चलाया नहीं जा सका: %s</string>
     <string name="widget_idle">कुछ नहीं चल रहा</string>
     <string name="widget_description">ऐप खोले बिना चलाएं, रोकें और ±30 सेकंड जाएं</string>
     <string name="music_tracks">गाने</string>

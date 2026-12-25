@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -51,6 +52,9 @@ class PlayerController(private val context: Context, private val repo: Repositor
     private var pending: (() -> Unit)? = null
     private var lastItemId: Long? = null
 
+    /** Prévenu, avec la raison, quand la lecture échoue. */
+    var onError: ((String) -> Unit)? = null
+
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state
 
@@ -89,6 +93,11 @@ class PlayerController(private val context: Context, private val repo: Repositor
                 lastItemId = null
                 controller?.clearMediaItems()
             }
+            refresh()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            onError?.invoke(error.cause?.message?.takeIf { it.isNotBlank() } ?: error.errorCodeName)
             refresh()
         }
 

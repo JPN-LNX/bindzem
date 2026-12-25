@@ -149,6 +149,7 @@
     <string name="player_back_30">Назад на 30 секунд</string>
     <string name="player_forward_30">Вперёд на 30 секунд</string>
     <string name="player_show_video">Показать видео</string>
+    <string name="playback_failed">Не удалось воспроизвести: %s</string>
     <string name="widget_idle">Ничего не воспроизводится</string>
     <string name="widget_description">Воспроизведение, пауза и ±30 с, не открывая приложение</string>
     <string name="music_tracks">Треки</string>

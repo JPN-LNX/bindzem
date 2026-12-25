@@ -1,0 +1,2 @@
+• Une vidéo trouvée se lit comme celles de tes chaînes : la fenêtre de recherche se ferme et le lecteur apparaît
+• Si une lecture échoue, la raison s'affiche

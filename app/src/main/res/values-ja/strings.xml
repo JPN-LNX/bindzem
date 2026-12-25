@@ -149,6 +149,7 @@
     <string name="player_back_30">30 秒戻る</string>
     <string name="player_forward_30">30 秒進む</string>
     <string name="player_show_video">動画を表示</string>
+    <string name="playback_failed">再生できません：%s</string>
     <string name="widget_idle">再生中の項目はありません</string>
     <string name="widget_description">アプリを開かずに再生、一時停止、±30 秒の移動</string>
     <string name="music_tracks">曲</string>

@@ -35,6 +35,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun str(id: Int, vararg args: Any) = getApplication<Application>().str(id, *args)
     private fun plural(id: Int, n: Int) = getApplication<Application>().plural(id, n)
 
+    init {
+        player.onError = { reason -> say(UiMessage(str(R.string.playback_failed, reason), long = true)) }
+    }
+
+    override fun onCleared() {
+        player.onError = null
+    }
+
     fun scanMusic() = viewModelScope.launch { music.scan() }
 
     val socialItems = repo.dao.socialItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -148,11 +156,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun searchFeeds(query: String) = repo.searchFeeds(query)
     suspend fun searchVideos(query: String) = repo.searchVideos(query)
 
-    /** Lit une vidéo trouvée en ligne ; renvoie l'identifiant de l'élément lu. */
-    suspend fun playVideo(hit: Repository.VideoHit): Long? {
-        val item = repo.videoItem(hit) ?: return null
-        player.playList(listOf(item), 0, asVideo = item.listType == fr.bindzem.data.FeedType.VIDEO)
-        return item.id
+    /** Prépare une vidéo trouvée en ligne, puis la donne à [onReady] pour être lue comme celles des chaînes suivies. */
+    fun openVideo(hit: Repository.VideoHit, onReady: (ItemWithFeed) -> Unit) = viewModelScope.launch {
+        repo.videoItem(hit)?.let(onReady)
     }
 
     fun queueVideo(hit: Repository.VideoHit) = viewModelScope.launch { repo.videoItem(hit)?.let { queue(it) } }

@@ -387,7 +387,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                 Tab.NEWS -> QueueScreen(vm, FeedType.NEWS, openItem)
                 Tab.AUDIO -> QueueScreen(vm, FeedType.AUDIO, openItem)
                 Tab.VIDEO -> QueueScreen(vm, FeedType.VIDEO, openItem)
-                Tab.FEEDS -> FeedsScreen(vm, sharedUrl, onSharedConsumed, onOpenFeed = { openFeed = it })
+                Tab.FEEDS -> FeedsScreen(vm, sharedUrl, onSharedConsumed, onOpenFeed = { openFeed = it }, onOpen = openItem)
             }
             vm.importProgress?.let {
                 Surface(

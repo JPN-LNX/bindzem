@@ -149,6 +149,7 @@
     <string name="player_back_30">后退 30 秒</string>
     <string name="player_forward_30">快进 30 秒</string>
     <string name="player_show_video">显示视频</string>
+    <string name="playback_failed">无法播放：%s</string>
     <string name="widget_idle">没有正在播放的内容</string>
     <string name="widget_description">无需打开应用即可播放、暂停和跳转 ±30 秒</string>
     <string name="music_tracks">歌曲</string>
