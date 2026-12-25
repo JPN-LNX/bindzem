@@ -25,6 +25,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,8 +111,17 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
 
     // Les comptes sociaux ont leur propre mode (Social).
     val q = query.trim()
-    val shown = feeds.filter {
-        it.type != FeedType.SOCIAL && (filter == null || it.type == filter) &&
+    val folders = foldersOf(feeds)
+    var pickedFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    val folder = pickedFolder?.takeIf { it in folders }
+    // Dossier en cours de création ("") ou de modification (son nom).
+    var editFolder by remember { mutableStateOf<String?>(null) }
+    val lastPublished by vm.lastPublished.collectAsState()
+    val sleeping = remember(feeds, lastPublished) { lastPublished?.let { sleepingFeeds(feeds, it) }.orEmpty() }
+    var pickedSleeping by rememberSaveable { mutableStateOf(false) }
+    val onlySleeping = pickedSleeping && sleeping.isNotEmpty()
+    val shown = (if (onlySleeping) sleeping else feeds).filter {
+        it.type != FeedType.SOCIAL && (filter == null || it.type == filter) && (folder == null || it.folder == folder) &&
             (q.isEmpty() || it.title.contains(q, ignoreCase = true))
     }
 
@@ -143,6 +156,13 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text(stringResource(R.string.filter_all)) })
+                // Juste après « Tous » : plus loin, il serait hors de l'écran.
+                if (sleeping.isNotEmpty()) FilterChip(
+                    selected = onlySleeping,
+                    onClick = { pickedSleeping = !onlySleeping },
+                    label = { Text(stringResource(R.string.sleeping, sleeping.size)) },
+                    leadingIcon = { Icon(Icons.Outlined.Bedtime, null, Modifier.size(18.dp)) },
+                )
                 FeedType.all.forEach { t ->
                     FilterChip(
                         selected = filter == t,
@@ -152,6 +172,18 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
                     )
                 }
             }
+            if (feeds.isNotEmpty()) Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                FolderChips(folders, folder, { pickedFolder = it }, Modifier.weight(1f)) {
+                    if (folders.isEmpty()) NewFolderChip { editFolder = "" }
+                }
+                // Toujours visibles, même quand les dossiers dépassent la largeur de l'écran.
+                if (folder != null) IconButton(onClick = { editFolder = folder }) { Icon(Icons.Outlined.Edit, stringResource(R.string.folder_edit)) }
+                if (folders.isNotEmpty()) IconButton(onClick = { editFolder = "" }) { Icon(Icons.Outlined.CreateNewFolder, stringResource(R.string.folder_new)) }
+            }
+            if (onlySleeping) Text(
+                stringResource(R.string.sleeping_hint), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
             if (shown.isEmpty()) {
                 EmptyState(if (feeds.isEmpty()) stringResource(R.string.feeds_empty) else if (q.isNotEmpty()) stringResource(R.string.feeds_no_match) else stringResource(R.string.feeds_none_of_type))
             } else {
@@ -162,7 +194,12 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(shown, key = { it.id }) { feed ->
-                        FeedTile(feed, Modifier.combinedClickable(onClick = { onOpenFeed(feed.id) }, onLongClick = { options = feed }))
+                        FeedTile(
+                            feed, Modifier.combinedClickable(onClick = { onOpenFeed(feed.id) }, onLongClick = { options = feed }),
+                            note = if (!onlySleeping) null else lastPublished?.get(feed.id)
+                                ?.let { DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString() }
+                                ?: stringResource(R.string.sleeping_never),
+                        )
                     }
                 }
             }
@@ -174,6 +211,7 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
     }
 
     if (showAdd) AddFeedDialog(vm, prefill) { showAdd = false }
+    editFolder?.let { name -> FolderDialog(vm, name.ifEmpty { null }, onSaved = { pickedFolder = it }) { editFolder = null } }
     onlineQuery?.let { OnlineSearchDialog(vm, it, onlineVideos, { v -> onlineVideos = v }, onPlay = { hit ->
             // La fenêtre se ferme : le mini-lecteur et les messages d'erreur sont visibles.
             onlineQuery = null
@@ -186,8 +224,9 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
     }
 }
 
+/** [note] : ligne sous le titre. */
 @Composable
-fun FeedTile(feed: Feed, modifier: Modifier) {
+fun FeedTile(feed: Feed, modifier: Modifier, note: String? = null) {
     Column(modifier) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer)) {
             if (feed.imageUrl != null) {
@@ -216,6 +255,7 @@ fun FeedTile(feed: Feed, modifier: Modifier) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp),
         )
+        if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -338,6 +378,11 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
         ChangeFeedUrlDialog(vm, feed) { editUrl = false }
         return
     }
+    var newFolder by remember { mutableStateOf(false) }
+    if (newFolder) {
+        FolderDialog(vm, null, preselected = setOf(feed.id)) { newFolder = false }
+        return
+    }
     val error = vm.feedErrors.firstOrNull { it.feed.id == feed.id }
     if (confirmDelete) {
         ConfirmDelete(
@@ -351,7 +396,7 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { Text(feed.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.feed_type), style = MaterialTheme.typography.titleSmall)
                 FeedType.all.forEach { t ->
                     Row(
@@ -391,6 +436,8 @@ fun FeedOptionsDialog(vm: MainViewModel, feed: Feed, onClose: () -> Unit) {
                         Switch(checked = feed.fullText, onCheckedChange = { vm.setFullText(feed, it) })
                     }
                 }
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                FolderPicker(vm, feed) { newFolder = true }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 error?.let { Text(stringResource(R.string.error_reason, it.reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 Text(feed.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)

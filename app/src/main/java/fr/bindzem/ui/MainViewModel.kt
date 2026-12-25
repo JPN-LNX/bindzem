@@ -13,12 +13,23 @@ import androidx.lifecycle.viewModelScope
 import fr.bindzem.BindZemApp
 import fr.bindzem.data.Feed
 import fr.bindzem.data.ItemWithFeed
+import fr.bindzem.data.KeywordFilters
 import fr.bindzem.data.Repository
 import fr.bindzem.playback.PlaybackService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -26,6 +37,7 @@ import kotlinx.coroutines.withContext
 /** Message affiché en bas de l'écran, avec une action facultative (ex. « Annuler »). */
 data class UiMessage(val text: String, val actionLabel: String? = null, val long: Boolean = false, val action: (() -> Unit)? = null)
 
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val bz = app as BindZemApp
     val repo: Repository = bz.repo
@@ -54,10 +66,56 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         is Repository.AddResult.Error -> r.message
     }
 
-    val newItems = repo.dao.newItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** Nouveautés, sans les titres qui contiennent un mot masqué. */
+    val newItems = combine(repo.dao.newItems(), repo.keywords.words) { items, words ->
+        val hidden = KeywordFilters.matcher(words)
+        items.filterNot { hidden(it.title) }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val favorites = repo.dao.favoriteItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val queued = repo.dao.queuedItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val feeds = repo.dao.feeds().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Dossier affiché sur l'Accueil (null = tous), gardé quand on change d'onglet. */
+    var homeFolder by mutableStateOf<String?>(null)
+
+    val lastPublished = repo.dao.lastPublished().map { l -> l.associate { it.feedId to it.date } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Pour chaque mot masqué, nombre de titres concernés parmi tous les éléments reçus. */
+    val hiddenCounts = repo.keywords.words.map { words ->
+        if (words.isEmpty()) return@map emptyMap()
+        val titles = repo.dao.titles().map { it.title }
+        words.associateWith { titles.count(KeywordFilters.matcher(listOf(it))) }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Recherche dans les épisodes ; [itemResults] est null tant que rien n'est cherché. */
+    val itemQuery = MutableStateFlow("")
+    val itemResults = itemQuery.debounce(300).map { it.trim() }.distinctUntilChanged().flatMapLatest { q ->
+        // Une seule lettre latine donnerait presque tout ; un seul idéogramme est déjà un mot.
+        if (q.isEmpty() || (q.length == 1 && q[0].code < 0x530)) flowOf(null)
+        else repo.searchItems(q).flatMapLatest { ids ->
+            val rank = ids.withIndex().associate { (i, id) -> id to i }
+            repo.dao.itemsFlow(ids).map { items -> items.sortedBy { rank[it.id] } }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun listening(days: Int) = repo.dao.listening(if (days == 0) 0 else java.time.LocalDate.now().toEpochDay() - days + 1)
+    fun clearListening() = viewModelScope.launch { repo.dao.clearListening() }
+
+    fun saveFolder(old: String?, name: String, ids: List<Long>) = viewModelScope.launch {
+        repo.dao.saveFolder(old, name, ids)
+        if (old != null && homeFolder == old) homeFolder = name
+    }
+    fun deleteFolder(name: String) = viewModelScope.launch { repo.dao.clearFolder(name) }
+    fun setFolder(feed: Feed, folder: String?) = viewModelScope.launch { repo.dao.setFolder(listOf(feed.id), folder) }
+
+    /** Marque ces éléments comme lus et les retire de leur liste, avec possibilité d'annuler. */
+    fun markAllRead(items: List<ItemWithFeed>) = viewModelScope.launch {
+        repo.dao.markAllDone(items.map { it.id })
+        say(UiMessage(str(R.string.marked_read, items.size), str(R.string.action_undo), long = true) {
+            viewModelScope.launch { repo.dao.restoreAll(items) }
+        })
+    }
 
     var refreshing by mutableStateOf(false)
         private set

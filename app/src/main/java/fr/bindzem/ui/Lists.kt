@@ -44,6 +44,7 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Info
@@ -82,13 +83,27 @@ fun typeIcon(type: String): ImageVector = when (type) {
 /** Accueil : toutes les nouveautés, tous flux confondus. Droite = retirer, gauche = liste de lecture. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
-    val items by vm.newItems.collectAsState()
+fun HomeScreen(vm: MainViewModel, onSearch: () -> Unit, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
+    val all by vm.newItems.collectAsState()
+    val feeds by vm.feeds.collectAsState()
+    val folders = foldersOf(feeds)
+    val folder = vm.homeFolder?.takeIf { it in folders }
+    val items = if (folder == null) all else all.filter { it.folder == folder }
+    var newFolder by remember { mutableStateOf(false) }
+    if (newFolder) FolderDialog(vm, null) { newFolder = false }
     var info by remember { mutableStateOf<ItemWithFeed?>(null) }
     info?.let { EpisodeInfoSheet(vm, it, onPlay = { onOpen(it, items) }) { info = null } }
+    Column(Modifier.fillMaxSize()) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FolderChips(folders, folder, { vm.homeFolder = it }, Modifier.weight(1f)) {
+            if (folders.isEmpty() && feeds.isNotEmpty()) NewFolderChip { newFolder = true }
+        }
+        IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, stringResource(R.string.item_search)) }
+        MarkAllReadButton(vm, items, R.string.mark_read_home)
+    }
     PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         if (items.isEmpty()) {
-            EmptyState(stringResource(R.string.home_empty))
+            EmptyState(if (folder == null) stringResource(R.string.home_empty) else stringResource(R.string.folder_nothing_new, folder))
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(items, key = { it.id }) { item ->
@@ -108,6 +123,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> 
             }
         }
     }
+    }
 }
 
 /** Liste de lecture d'un type (News, Audio ou Vidéo). Droite = retirer ; appui long puis glisser = déplacer. */
@@ -126,6 +142,9 @@ fun QueueScreen(vm: MainViewModel, type: String, onOpen: (ItemWithFeed, List<Ite
                 label = { Text(stringResource(R.string.favorites)) },
                 leadingIcon = { Icon(if (favoritesOnly) Icons.Filled.Star else Icons.Outlined.StarOutline, null, Modifier.size(18.dp)) },
             )
+            Spacer(Modifier.weight(1f))
+            val queued by vm.queued.collectAsState()
+            if (!favoritesOnly) MarkAllReadButton(vm, queued.filter { it.listType == type }, R.string.mark_read_queue)
         }
         Box(Modifier.weight(1f)) {
             if (favoritesOnly) FavoritesList(vm, type, onOpen) { i, l -> info = i to l } else QueueList(vm, type, onOpen) { i, l -> info = i to l }

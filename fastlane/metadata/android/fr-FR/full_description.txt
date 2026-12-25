@@ -1,7 +1,7 @@
 BindZem réunit dans une seule appli tes flux d'actualité (RSS et Atom), tes podcasts et tes chaînes YouTube. Sans compte, sans publicité et sans pistage. L'interface existe en français, anglais, espagnol, arabe, russe, chinois simplifié, hindi et japonais.
 
 <b>Trier d'un geste</b>
-L'Accueil montre toutes les nouveautés. Glisse à gauche pour ajouter à la liste de lecture, à droite pour retirer.
+L'Accueil montre toutes les nouveautés. Glisse à gauche pour ajouter à la liste de lecture, à droite pour retirer. Range tes abonnements par dossier, masque les titres qui contiennent un mot, et marque tout comme lu d'un coup.
 
 <b>Lire</b>
 • Articles en texte propre, avec chargement de l'article complet quand le flux ne donne qu'un résumé
@@ -11,14 +11,17 @@ L'Accueil montre toutes les nouveautés. Glisse à gauche pour ajouter à la lis
 • Lecture en arrière-plan, sauts de 30 secondes et enchaînement des épisodes
 • Vidéos YouTube en son seul ou avec l'image, passages sponsorisés sautés grâce à SponsorBlock
 • Favoris téléchargés pour être écoutés sans connexion
+• Minuterie de sommeil et statistiques d'écoute, gardées sur le téléphone
 • Widget d'écran d'accueil
 • Lecteur pour la musique du téléphone
 
 <b>Suivre</b>
 • Ajout par l'adresse d'un flux, d'un site ou d'une chaîne, ou par recherche de podcasts et de chaînes
 • Recherche de vidéos YouTube, à lire ou à ajouter à la liste de lecture
-• Comptes Mastodon et Bluesky
+• Recherche dans tous les épisodes et articles reçus
+• Repérage des abonnements sans nouveauté depuis six mois
+• Comptes Mastodon et Bluesky, proposés quand le site d'un abonnement en indique un
 • Import OPML, NewPipe, AntennaPod et Google Takeout, export OPML
 
 <b>Services contactés</b>
-L'appli se connecte aux sites des flux que tu suis. Elle contacte YouTube et SponsorBlock pour les vidéos, et l'annuaire de podcasts d'Apple quand tu lances une recherche en ligne.
+L'appli se connecte aux sites des flux que tu suis. Elle contacte YouTube et SponsorBlock pour les vidéos, et l'annuaire de podcasts d'Apple quand tu lances une recherche en ligne. Quand tu ouvres la page d'un abonnement, elle consulte son site, Bluesky et le serveur Mastodon indiqué pour y trouver ses comptes.

@@ -3,6 +3,7 @@ package fr.bindzem.playback
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -44,6 +45,10 @@ data class PlaybackState(
     val isVideo: Boolean = false,
     /** Vidéo YouTube lue en son seul : l'image peut être affichée à la demande. */
     val canShowVideo: Boolean = false,
+    /** Minuterie de sommeil : temps restant, ou null. */
+    val sleepLeftMs: Long? = null,
+    /** Minuterie de sommeil réglée sur la fin de l'épisode. */
+    val sleepAtEnd: Boolean = false,
 )
 
 class PlayerController(private val context: Context, private val repo: Repository, private val music: MusicLibrary) {
@@ -87,6 +92,10 @@ class PlayerController(private val context: Context, private val repo: Repositor
             refresh()
         }
 
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) stoppedAtEnd()
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED) {
                 lastItemId?.let { finished(it) }
@@ -102,7 +111,10 @@ class PlayerController(private val context: Context, private val repo: Repositor
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (!isPlaying) savePosition()
+            if (!isPlaying) {
+                savePosition()
+                saveListening()
+            }
             saveMusicQueue()
             refresh()
         }
@@ -130,6 +142,72 @@ class PlayerController(private val context: Context, private val repo: Repositor
         scope.launch { repo.finishItem(id) }
     }
 
+    // ---------- Minuterie de sommeil ----------
+
+    /** Heure d'arrêt (horloge du système depuis son démarrage), ou null. */
+    private var sleepAt: Long? = null
+
+    fun sleepIn(minutes: Int) {
+        cancelSleep()
+        sleepAt = SystemClock.elapsedRealtime() + minutes * 60_000L
+        refresh()
+    }
+
+    fun sleepAtEnd() {
+        cancelSleep()
+        PlaybackService.pauseAtEnd = true
+        refresh()
+    }
+
+    fun cancelSleep() {
+        sleepAt = null
+        PlaybackService.pauseAtEnd = false
+        refresh()
+    }
+
+    private fun checkSleep() {
+        if (SystemClock.elapsedRealtime() < (sleepAt ?: return)) return
+        cancelSleep()
+        controller?.pause()
+    }
+
+    /** Arrêt demandé en fin d'épisode : il est fini, et le suivant attend, prêt à reprendre où il en était. */
+    private fun stoppedAtEnd() {
+        cancelSleep()
+        val c = controller ?: return
+        val ended = lastItemId
+        val next = c.currentMediaItemIndex + 1
+        val nextId = if (next < c.mediaItemCount) c.getMediaItemAt(next).mediaId else null
+        scope.launch {
+            ended?.let { repo.finishItem(it) }
+            val position = nextId?.toLongOrNull()?.let { repo.dao.itemWithFeed(it)?.positionMs } ?: 0
+            // La lecture a pu être relancée entre-temps.
+            if (nextId != null && !c.playWhenReady && next < c.mediaItemCount && c.getMediaItemAt(next).mediaId == nextId) c.seekTo(next, position)
+        }
+    }
+
+    // ---------- Temps d'écoute ----------
+
+    private var lastTick = 0L
+    private val listened = mutableMapOf<Long, Long>()
+
+    /** Ajoute le temps écoulé depuis le dernier passage, si un épisode joue. */
+    private fun countListening() {
+        val now = SystemClock.elapsedRealtime()
+        val elapsed = (now - lastTick).coerceAtMost(2_000)
+        lastTick = now
+        val c = controller ?: return
+        val id = c.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        if (c.isPlaying) listened[id] = (listened[id] ?: 0) + elapsed
+    }
+
+    private fun saveListening() {
+        if (listened.isEmpty()) return
+        val batch = listened.toMap()
+        listened.clear()
+        scope.launch { repo.addListening(batch) }
+    }
+
     /** Musique en cours : on garde sa file et sa position, pour la reprendre après un podcast. */
     private fun saveMusicQueue() {
         val c = controller ?: return
@@ -151,9 +229,12 @@ class PlayerController(private val context: Context, private val repo: Repositor
             while (isActive) {
                 refresh()
                 checkNinetyPercent()
+                countListening()
+                checkSleep()
                 if (++n % 20 == 0 && controller?.isPlaying == true) {
                     savePosition()
                     saveMusicQueue()
+                    saveListening()
                 }
                 delay(500)
             }
@@ -183,6 +264,8 @@ class PlayerController(private val context: Context, private val repo: Repositor
             isVideo = md.extras?.getBoolean("video") == true,
             canShowVideo = md.extras?.getString("yt") != null && md.extras?.getBoolean("video") != true &&
                 md.extras?.getBoolean("local") != true,
+            sleepLeftMs = sleepAt?.let { (it - SystemClock.elapsedRealtime()).coerceAtLeast(0) },
+            sleepAtEnd = PlaybackService.pauseAtEnd,
         )
     }
 

@@ -1,7 +1,7 @@
 BindZem brings your news feeds (RSS and Atom), podcasts and YouTube channels together in a single app. No account, no ads, no tracking. The interface is available in English, French, Spanish, Arabic, Russian, Simplified Chinese, Hindi and Japanese.
 
 <b>Sort with a swipe</b>
-The home screen shows everything new. Swipe left to add an item to the playlist, right to dismiss it.
+The home screen shows everything new. Swipe left to add an item to the playlist, right to dismiss it. Sort your subscriptions into folders, hide titles that contain a word, and mark everything as read at once.
 
 <b>Read</b>
 • Clean article view, which loads the full article when the feed only has a summary
@@ -11,14 +11,17 @@ The home screen shows everything new. Swipe left to add an item to the playlist,
 • Background playback, 30-second skips and continuous play
 • YouTube videos as audio only or with the picture, with sponsored segments skipped using SponsorBlock
 • Favourites are downloaded for offline listening
+• Sleep timer, and listening statistics that stay on your phone
 • Home screen widget
 • Player for the music on your phone
 
 <b>Follow</b>
 • Add a feed, website or channel by address, or search for podcasts and channels
 • Search for YouTube videos to play or add to the playlist
-• Mastodon and Bluesky accounts
+• Search all the episodes and articles you have received
+• Spot subscriptions with nothing new for six months
+• Mastodon and Bluesky accounts, suggested when a subscription's website mentions one
 • Import from OPML, NewPipe, AntennaPod and Google Takeout, export to OPML
 
 <b>Services contacted</b>
-The app connects to the sites of the feeds you follow. It contacts YouTube and SponsorBlock for videos, and Apple's podcast directory when you run an online search.
+The app connects to the sites of the feeds you follow. It contacts YouTube and SponsorBlock for videos, and Apple's podcast directory when you run an online search. When you open a subscription's page, it checks its website, Bluesky and any Mastodon server mentioned there to find its accounts.

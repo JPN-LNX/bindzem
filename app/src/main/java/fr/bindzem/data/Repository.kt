@@ -9,6 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -27,6 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class Repository(context: Context) {
     private val appContext = context.applicationContext
     val dao = BzDatabase.get(context).dao()
+    val keywords = KeywordFilters(appContext)
 
     // ---------- Réseau ----------
 
@@ -388,6 +392,8 @@ class Repository(context: Context) {
     suspend fun refreshAll(): Pair<Int, List<FeedError>> = withContext(Dispatchers.IO) {
         val feeds = dao.allFeeds()
         val sem = Semaphore(6)
+        // Les éléments masqués par un mot-clé ne sont pas annoncés comme nouveautés.
+        val hidden = KeywordFilters.matcher(keywords.words.value)
         val results = coroutineScope {
             feeds.map { feed ->
                 async {
@@ -405,17 +411,19 @@ class Repository(context: Context) {
                             val (finalUrl, bytes) = fetch(feedUrl)
                             val parsed = FeedParser.parse(ByteArrayInputStream(bytes), finalUrl)
                             val ids = dao.insertItems(parsed.items.map { it.toItem(feed.id) })
-                            val newType = if (feed.typeLocked) feed.type else detectType(parsed)
-                            dao.updateFeed(
-                                feed.copy(
-                                    url = feedUrl,
-                                    title = feed.title.ifBlank { parsed.title },
-                                    imageUrl = feed.imageUrl ?: parsed.imageUrl,
-                                    type = newType,
-                                    lastRefresh = System.currentTimeMillis(),
+                            // Relu maintenant : ses options ou son dossier ont pu changer pendant le téléchargement.
+                            dao.feed(feed.id)?.let { now ->
+                                dao.updateFeed(
+                                    now.copy(
+                                        url = feedUrl,
+                                        title = now.title.ifBlank { parsed.title },
+                                        imageUrl = now.imageUrl ?: parsed.imageUrl,
+                                        type = if (now.typeLocked) now.type else detectType(parsed),
+                                        lastRefresh = System.currentTimeMillis(),
+                                    )
                                 )
-                            )
-                            ids.count { it > 0 } to null
+                            }
+                            ids.zip(parsed.items).count { (id, item) -> id > 0 && !hidden(item.title) } to null
                         } catch (e: Exception) {
                             0 to FeedError(feed, explain(e))
                         }
@@ -457,6 +465,102 @@ class Repository(context: Context) {
     suspend fun setAudioOnly(feed: Feed, audioOnly: Boolean) = dao.updateFeed(feed.copy(audioOnly = audioOnly))
     suspend fun setFullText(feed: Feed, fullText: Boolean) = dao.updateFeed(feed.copy(fullText = fullText))
     suspend fun deleteFeed(feed: Feed) = dao.deleteFeed(feed.id)
+
+    // ---------- Comptes sociaux d'un abonnement ----------
+
+    private val socialPrefs = appContext.getSharedPreferences("social_accounts", Context.MODE_PRIVATE)
+
+    /**
+     * Comptes Bluesky et Mastodon indiqués par le site d'un abonnement, et pas encore suivis.
+     * Le site n'est consulté qu'une fois par mois ; [hideSocialAccounts] retire la proposition pour de bon.
+     */
+    suspend fun socialAccounts(feed: Feed): List<SocialAccount> = withContext(Dispatchers.IO) {
+        val site = feed.siteUrl?.takeIf { it.startsWith("http") } ?: return@withContext emptyList()
+        val saved = socialPrefs.getString(feed.id.toString(), null)?.let(::JSONObject)
+        if (saved?.optBoolean("hidden") == true) return@withContext emptyList()
+        val accounts = if (saved != null && System.currentTimeMillis() - saved.getLong("at") < SOCIAL_CHECK_MS) {
+            val a = saved.getJSONArray("accounts")
+            (0 until a.length()).map { a.getJSONObject(it) }.map { SocialAccount(it.getString("handle"), it.getString("name"), it.getString("network")) }
+        } else {
+            val found = try { findSocialAccounts(site) } catch (e: java.io.IOException) { return@withContext emptyList() }
+            val a = JSONArray(found.map { JSONObject().put("handle", it.handle).put("name", it.name).put("network", it.network) })
+            socialPrefs.edit().putString(feed.id.toString(), JSONObject().put("at", System.currentTimeMillis()).put("accounts", a).toString()).apply()
+            found
+        }
+        val followed = dao.allFeeds().filter { it.type == FeedType.SOCIAL }.map { it.url.lowercase() }.toSet()
+        accounts.filter { socialFeedUrl(it.handle)?.lowercase() !in followed }
+    }
+
+    fun hideSocialAccounts(feed: Feed) =
+        socialPrefs.edit().putString(feed.id.toString(), JSONObject().put("hidden", true).toString()).apply()
+
+    /** Au plus trois comptes, dont l'existence est vérifiée. Lève une IOException sans connexion. */
+    private suspend fun findSocialAccounts(site: String): List<SocialAccount> = coroutineScope {
+        val html = try {
+            String(fetch(site).second, Charsets.UTF_8)
+        } catch (e: java.io.IOException) {
+            throw e
+        } catch (_: Exception) {
+            "" // Page refusée ou disparue : il reste le nom de domaine.
+        }
+        val found = listOfNotNull(SocialLinks.domainHandle(site)?.let { SocialLinks.BLUESKY to it }) + SocialLinks.find(html)
+        found.distinct().take(8).map { (network, handle) -> async { checkSocialAccount(network, handle) } }.awaitAll().filterNotNull().take(3)
+    }
+
+    /** Le compte tel que son réseau le présente, ou null s'il n'existe pas. */
+    private fun checkSocialAccount(network: String, handle: String): SocialAccount? = try {
+        val name = if (network == SocialLinks.BLUESKY) {
+            val q = java.net.URLEncoder.encode(handle, "UTF-8")
+            JSONObject(String(fetch("https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=$q").second, Charsets.UTF_8)).optString("displayName")
+        } else {
+            val url = socialFeedUrl(handle)!!
+            val (finalUrl, bytes) = fetch(url)
+            if (!looksLikeFeed(bytes)) throw Exception("not a feed")
+            FeedParser.parse(ByteArrayInputStream(bytes), finalUrl).title
+        }
+        SocialAccount(handle, name.ifBlank { handle }, network)
+    } catch (_: Exception) {
+        null
+    }
+
+    // ---------- Recherche dans les épisodes ----------
+
+    /**
+     * Éléments qui contiennent tous les mots de [query] dans leur titre ou le nom de leur flux, puis dans leur texte.
+     * La liste d'identifiants s'allonge au fil de la recherche ; [SEARCH_LIMIT] résultats au plus.
+     */
+    fun searchItems(query: String): Flow<List<Long>> = flow {
+        val terms = TextMatch.terms(query)
+        val found = mutableListOf<Long>()
+        val rest = mutableListOf<Pair<ItemTitle, String>>()
+        for (t in dao.titles()) {
+            val text = TextMatch.fold(t.title + " " + t.feedTitle)
+            if (terms.all { it in text }) found.add(t.id) else rest.add(t to text)
+        }
+        emit(found.take(SEARCH_LIMIT))
+        for (chunk in rest.chunked(200)) {
+            if (found.size >= SEARCH_LIMIT) break
+            val contents = dao.contents(chunk.map { it.first.id }).associate { it.id to it.content }
+            val more = chunk.filter { (t, title) ->
+                contents[t.id]?.let { html ->
+                    val text = TextMatch.foldHtml(html)
+                    terms.all { it in text || it in title }
+                } == true
+            }
+            if (more.isNotEmpty()) {
+                found.addAll(more.map { it.first.id })
+                emit(found.take(SEARCH_LIMIT))
+            }
+        }
+    }.flowOn(Dispatchers.Default)
+
+    // ---------- Statistiques d'écoute ----------
+
+    /** Ajoute au jour en cours le temps écouté, par élément. */
+    suspend fun addListening(msByItem: Map<Long, Long>) {
+        val day = java.time.LocalDate.now().toEpochDay()
+        for ((id, ms) in msByItem) dao.itemWithFeed(id)?.let { dao.addListening(day, it.feedId, it.feedTitle, ms) }
+    }
 
     // ---------- Éléments ----------
 
@@ -611,13 +715,14 @@ class Repository(context: Context) {
         val text = String(bytes, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\n', '\r', '\t')
         var skipped = 0
         val fullTextUrls = mutableSetOf<String>()
+        val folders = mutableMapOf<String, String>()
         val urls: List<String> = when {
             text.startsWith("{") || text.startsWith("[") -> {
                 val (u, s) = parseNewPipeJson(text)
                 skipped = s
                 u
             }
-            text.startsWith("<") -> parseOpml(ByteArrayInputStream(bytes), fullTextUrls)
+            text.startsWith("<") -> parseOpml(ByteArrayInputStream(bytes), fullTextUrls, folders)
             else -> parseTakeoutCsv(text)
         }
         if (urls.isEmpty() && skipped == 0) throw Exception(appContext.str(R.string.import_none))
@@ -641,6 +746,9 @@ class Repository(context: Context) {
                         // Feeder : « texte intégral par défaut » devient l'option « article complet ».
                         val feed = (r as? AddResult.Added)?.feed ?: (r as? AddResult.Exists)?.feed
                         if (feed != null && u in fullTextUrls) dao.feed(feed.id)?.let { dao.updateFeed(it.copy(fullText = true)) }
+                        // Dossier du fichier OPML, sans déplacer un abonnement déjà rangé.
+                        val folder = folders[u]
+                        if (feed != null && folder != null && dao.feed(feed.id)?.folder == null) dao.setFolder(listOf(feed.id), folder)
                         onProgress(done.incrementAndGet(), unique.size)
                     }
                 }
@@ -745,7 +853,9 @@ class Repository(context: Context) {
         }
     }
 
-    private fun parseOpml(input: InputStream, fullTextUrls: MutableSet<String>): List<String> {
+    /** [folders] reçoit le dossier de chaque flux : la ligne sans adresse qui le contient. */
+    private fun parseOpml(input: InputStream, fullTextUrls: MutableSet<String>, folders: MutableMap<String, String>): List<String> {
+        val open = ArrayDeque<String?>()
         val urls = mutableListOf<String>()
         val p = Xml.newPullParser()
         p.setInput(input, null)
@@ -760,10 +870,14 @@ class Repository(context: Context) {
                             p.getAttributeValue(it) == "true"
                     }
                     if (full) fullTextUrls.add(normalize(u.trim()))
-                }
-            }
+                    open.lastOrNull { it != null }?.let { folders[normalize(u.trim())] = it }
+                    open.addLast(null)
+                } else open.addLast((p.getAttributeValue(null, "text") ?: p.getAttributeValue(null, "title"))?.trim()?.takeIf { it.isNotEmpty() })
+            } else if (ev == XmlPullParser.END_TAG && p.name.equals("outline", true)) open.removeLastOrNull()
             ev = p.next()
         }
+        // Tout dans une seule ligne (« Abonnements YouTube ») : c'est l'enveloppe du fichier, pas un rangement.
+        if (urls.size > 1 && folders.size == urls.map { normalize(it) }.distinct().size && folders.values.distinct().size == 1) folders.clear()
         return urls
     }
 
@@ -794,14 +908,26 @@ class Repository(context: Context) {
         fun esc(s: String) = s.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
         val sb = StringBuilder()
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n<head><title>${esc(appContext.str(R.string.export_title))}</title></head>\n<body>\n")
-        for (f in dao.allFeeds().sortedBy { it.title.lowercase() }) {
+        fun add(f: Feed) {
             sb.append("  <outline type=\"rss\" text=\"${esc(f.title)}\" title=\"${esc(f.title)}\" xmlUrl=\"${esc(f.url)}\"")
             f.siteUrl?.let { sb.append(" htmlUrl=\"${esc(it)}\"") }
             sb.append(" category=\"${f.type}\"")
             if (f.fullText) sb.append(" fullText=\"true\"")
             sb.append("/>\n")
         }
+        val (inFolder, alone) = dao.allFeeds().sortedBy { it.title.lowercase() }.partition { it.folder != null }
+        for ((folder, feeds) in inFolder.groupBy { it.folder!! }.entries.sortedBy { it.key.lowercase() }) {
+            sb.append("  <outline text=\"${esc(folder)}\" title=\"${esc(folder)}\">\n")
+            feeds.forEach(::add)
+            sb.append("  </outline>\n")
+        }
+        alone.forEach(::add)
         sb.append("</body>\n</opml>\n")
         out.write(sb.toString().toByteArray())
+    }
+
+    companion object {
+        const val SEARCH_LIMIT = 200
+        private const val SOCIAL_CHECK_MS = 30L * 24 * 3600 * 1000
     }
 }

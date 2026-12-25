@@ -354,7 +354,7 @@ fun ConfirmDelete(detail: String, onYes: () -> Unit, onDismiss: () -> Unit) {
 }
 
 /**
- * Sous les commandes du lecteur plein écran : étoile à gauche, poubelle à droite.
+ * Sous les commandes du lecteur plein écran, dont la minuterie de sommeil.
  * Musique : favori / effacer le fichier du téléphone.
  * Podcast ou vidéo : favori (gardé et téléchargé) / supprimer l'épisode de la liste de lecture.
  */
@@ -373,7 +373,7 @@ fun PlayerActions(vm: MainViewModel, state: fr.bindzem.playback.PlaybackState, t
     if (track == null && item == null) return
     val favorite = if (track != null) track.key in favs else item?.favorite == true
     var showInfo by remember { mutableStateOf(false) }
-    // Dans l'ordre : infos, étoile, partager, poubelle.
+    // Dans l'ordre : infos, étoile, partager, minuterie, poubelle.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         IconButton(onClick = { showInfo = true }, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Outlined.Info, stringResource(R.string.info), Modifier.size(30.dp), tint = tint)
@@ -392,6 +392,7 @@ fun PlayerActions(vm: MainViewModel, state: fr.bindzem.playback.PlaybackState, t
         }, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Outlined.Share, stringResource(R.string.action_share), Modifier.size(30.dp), tint = tint)
         }
+        SleepTimerButton(vm.player, state, tint)
         IconButton(onClick = { confirm = true }, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Outlined.Delete, stringResource(R.string.action_delete), Modifier.size(32.dp), tint = tint)
         }

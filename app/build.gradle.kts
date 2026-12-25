@@ -18,8 +18,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Écrits en clair : F-Droid les lit ici sans lancer Gradle. Voir « Publier une version » dans le README.
-        versionCode = 65
-        versionName = "0.10.3"
+        versionCode = 66
+        versionName = "0.11.0"
     }
 
     signingConfigs {

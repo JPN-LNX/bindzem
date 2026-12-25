@@ -1,0 +1,8 @@
+• Subscription folders, to filter Home and Feeds
+• Dormant subscriptions: nothing published for six months
+• Mark all as read, with undo
+• Hidden words: hides titles that contain them
+• Search all episodes and articles
+• Sleep timer: 15, 30, 60 min or end of episode
+• Bluesky and Mastodon accounts suggested for a subscription
+• Listening statistics, kept on your phone

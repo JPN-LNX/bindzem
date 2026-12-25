@@ -69,6 +69,8 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(SKIP_MS)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        player.pauseAtEndOfMediaItems = pauseAtEnd
+        exoPlayer = player
         val skipPlayer = PodcastSkipPlayer(player)
         session = MediaSession.Builder(this, skipPlayer).build()
         currentPlayer = skipPlayer
@@ -194,6 +196,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         currentPlayer = null
+        exoPlayer = null
         PlayerWidget.refresh(this, null)
         handler.removeCallbacks(sponsorTick)
         background.shutdown()
@@ -239,6 +242,15 @@ class PlaybackService : MediaSessionService() {
             } catch (_: Exception) {
             }
         }
+
+        private var exoPlayer: ExoPlayer? = null
+
+        /** Minuterie « fin de l'épisode » : la lecture s'arrête à la fin de l'élément en cours. Fil principal seulement. */
+        var pauseAtEnd = false
+            set(value) {
+                field = value
+                exoPlayer?.pauseAtEndOfMediaItems = value
+            }
 
         /** Lecteur du service en marche (null s'il est arrêté) : utilisé par le widget. */
         @Volatile
