@@ -6,6 +6,7 @@ import org.schabi.newpipe.extractor.ServiceList;
 import org.schabi.newpipe.extractor.downloader.Downloader;
 import org.schabi.newpipe.extractor.downloader.Request;
 import org.schabi.newpipe.extractor.downloader.Response;
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException;
 import org.schabi.newpipe.extractor.localization.ContentCountry;
 import org.schabi.newpipe.extractor.localization.Localization;
 import org.schabi.newpipe.extractor.stream.AudioStream;
@@ -68,7 +69,23 @@ public final class YouTubeResolver {
         Streams cached = CACHE.get(videoId);
         if (cached != null && System.currentTimeMillis() - cached.time < CACHE_MS) return cached;
         init();
-        StreamInfo info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=" + videoId);
+        StreamInfo info;
+        try {
+            info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=" + videoId);
+        } catch (ContentNotAvailableException e) {
+            // Vidéo « pour enfants » : l'extracteur se présente comme l'appli Vision Pro, à qui YouTube les refuse.
+            // Les cas précis (payante, privée, bloquée dans le pays…) ont leur propre classe d'erreur.
+            if (e.getClass() != ContentNotAvailableException.class || !String.valueOf(e.getMessage()).contains("UNPLAYABLE")) throw e;
+            Streams kids;
+            try {
+                kids = KidsStreams.resolve(videoId);
+            } catch (Exception second) {
+                e.addSuppressed(second);
+                throw e;
+            }
+            CACHE.put(videoId, kids);
+            return kids;
+        }
 
         AudioStream bestAudio = null;
         int bestAudioScore = Integer.MIN_VALUE;
