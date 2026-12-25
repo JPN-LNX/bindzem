@@ -4,13 +4,15 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 private const val SELECT_WITH_FEED = """
     SELECT i.id, i.feedId, i.title, i.link, i.content, i.pubDate, i.mediaUrl, i.mediaType, i.youtubeId,
            i.imageUrl, i.status, i.queuedAt, i.read, i.favorite, i.positionMs, i.localPath,
-           f.title AS feedTitle, f.imageUrl AS feedImage, f.type AS feedType, f.audioOnly AS audioOnly, f.fullText AS fullText
+           f.title AS feedTitle, f.imageUrl AS feedImage, f.type AS feedType, f.audioOnly AS audioOnly, f.fullText AS fullText,
+           f.folder AS folder
     FROM items i JOIN feeds f ON f.id = i.feedId
 """
 
@@ -110,4 +112,70 @@ interface BzDao {
     /** Premier rafraîchissement d'un flux : seuls les plus récents vont dans les nouveautés. */
     @Query("UPDATE items SET status = 'DONE' WHERE feedId = :feedId AND status = 'NEW' AND id NOT IN (SELECT id FROM items WHERE feedId = :feedId ORDER BY pubDate DESC LIMIT :keep)")
     suspend fun trimNewOnFirstLoad(feedId: Long, keep: Int)
+
+    // Dossiers
+    @Query("UPDATE feeds SET folder = :folder WHERE id IN (:ids)")
+    suspend fun setFolder(ids: List<Long>, folder: String?)
+
+    @Query("UPDATE feeds SET folder = NULL WHERE folder = :folder")
+    suspend fun clearFolder(folder: String)
+
+    /** Remplace le dossier [old] (null = nouveau dossier) par [name], qui contient les abonnements [ids]. */
+    @Transaction
+    suspend fun saveFolder(old: String?, name: String, ids: List<Long>) {
+        if (old != null) clearFolder(old)
+        ids.chunked(CHUNK).forEach { setFolder(it, name) }
+    }
+
+    @Query("SELECT feedId, MAX(pubDate) AS date FROM items GROUP BY feedId")
+    fun lastPublished(): Flow<List<LastPublished>>
+
+    // Tout marquer comme lu
+    @Query("UPDATE items SET status = 'DONE', queuedAt = 0, read = 1 WHERE id IN (:ids)")
+    suspend fun markDone(ids: List<Long>)
+
+    @Transaction
+    suspend fun markAllDone(ids: List<Long>) = ids.chunked(CHUNK).forEach { markDone(it) }
+
+    /** Annule [markAllDone] : chaque élément reprend sa place. */
+    @Transaction
+    suspend fun restoreAll(items: List<ItemWithFeed>) = items.forEach {
+        setStatus(it.id, it.status, it.queuedAt)
+        setRead(it.id, it.read)
+    }
+
+    // Recherche
+    @Query("SELECT i.id, i.title, f.title AS feedTitle FROM items i JOIN feeds f ON f.id = i.feedId WHERE f.type != 'SOCIAL' ORDER BY i.pubDate DESC")
+    suspend fun titles(): List<ItemTitle>
+
+    /** Contenus, limités à leur début : un article entier peut être très long. */
+    @Query("SELECT id, substr(content, 1, 30000) AS content FROM items WHERE id IN (:ids)")
+    suspend fun contents(ids: List<Long>): List<ItemContent>
+
+    @Query("$SELECT_WITH_FEED WHERE i.id IN (:ids)")
+    fun itemsFlow(ids: List<Long>): Flow<List<ItemWithFeed>>
+
+    // Statistiques d'écoute
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertListening(row: Listening)
+
+    @Query("UPDATE listening SET ms = ms + :ms, title = :title WHERE day = :day AND feedId = :feedId")
+    suspend fun increaseListening(day: Long, feedId: Long, title: String, ms: Long)
+
+    @Transaction
+    suspend fun addListening(day: Long, feedId: Long, title: String, ms: Long) {
+        insertListening(Listening(day, feedId, title, 0))
+        increaseListening(day, feedId, title, ms)
+    }
+
+    @Query("SELECT feedId, MAX(title) AS title, SUM(ms) AS total FROM listening WHERE day >= :fromDay GROUP BY feedId ORDER BY total DESC")
+    fun listening(fromDay: Long): Flow<List<ListeningTotal>>
+
+    @Query("DELETE FROM listening")
+    suspend fun clearListening()
+
+    companion object {
+        /** SQLite accepte au plus 999 paramètres par requête sur les anciens Android. */
+        const val CHUNK = 500
+    }
 }

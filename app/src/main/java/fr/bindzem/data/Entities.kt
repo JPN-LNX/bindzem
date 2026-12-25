@@ -49,6 +49,8 @@ data class Feed(
     val lastRefresh: Long = 0,
     /** Flux d'actu : toujours charger l'article complet depuis le site (comme Feeder). */
     @ColumnInfo(defaultValue = "0") val fullText: Boolean = false,
+    /** Dossier où l'abonnement est rangé. Un dossier existe tant qu'il contient un abonnement. */
+    val folder: String? = null,
 ) {
     companion object {
         /**
@@ -108,7 +110,28 @@ data class ItemWithFeed(
     val feedType: String,
     val audioOnly: Boolean,
     val fullText: Boolean = false,
+    val folder: String? = null,
 ) {
     /** Type effectif : une vidéo YouTube en audio seul se range avec l'audio. */
     val listType: String get() = if (feedType == FeedType.VIDEO && audioOnly) FeedType.AUDIO else feedType
 }
+
+/** Temps d'écoute d'un abonnement pendant une journée. Gardé après un désabonnement, d'où le titre. */
+@Entity(tableName = "listening", primaryKeys = ["day", "feedId"])
+data class Listening(
+    /** Jour, en nombre de jours depuis 1970 (LocalDate.toEpochDay). */
+    val day: Long,
+    val feedId: Long,
+    val title: String,
+    val ms: Long,
+)
+
+/** Temps d'écoute total d'un abonnement sur une période. */
+data class ListeningTotal(val feedId: Long, val title: String, val total: Long)
+
+/** Date de la dernière publication d'un abonnement. */
+data class LastPublished(val feedId: Long, val date: Long)
+
+/** Titres seuls, pour la recherche. */
+data class ItemTitle(val id: Long, val title: String, val feedTitle: String)
+data class ItemContent(val id: Long, val content: String?)

@@ -55,10 +55,21 @@ Il mène à GitHub Sponsors. Il est masqué tant que la page n'est pas validée 
 
 - Recherche de vidéos YouTube : dans Feeds, « Chercher en ligne » propose « Podcasts et chaînes » ou « Vidéos ». Une vidéo trouvée peut être lue, ajoutée à la liste de lecture, ou servir à s'abonner à sa chaîne. Les Shorts et les directs ne sont pas proposés.
 
+## Ajouté en 0.11
+
+- Dossiers d'abonnements : filtre de l'Accueil et de Feeds. Un abonnement a un seul dossier. Les dossiers sont exportés et importés en OPML.
+- Abonnements endormis (Feeds) : ceux qui n'ont rien publié depuis six mois.
+- Tout marquer comme lu : Accueil (ou dossier affiché), liste de lecture, abonnement.
+- Mots masqués (menu ⋮) : les titres qui les contiennent sont cachés de l'Accueil et de leur abonnement, sans être effacés.
+- Recherche dans les épisodes et articles reçus (loupe de l'Accueil), sans tenir compte des accents.
+- Minuterie de sommeil (lune du lecteur) : 15, 30, 60 minutes, ou fin de l'épisode.
+- Comptes Bluesky et Mastodon proposés dans la page d'un abonnement, quand son site en indique un. Le site est consulté une fois par mois au plus.
+- Statistiques d'écoute (menu ⋮) : temps par abonnement, gardé sur le téléphone.
+
 ## Prévu ensuite
 
 - Import des abonnements NewPipe (.json) et YouTube (Google Takeout).
-- Recherche globale, filtre Favoris par onglet, étiquettes, marquage lu au défilement, articles hors ligne.
+- Marquage lu au défilement, articles hors ligne.
 
 Le cahier des charges complet : https://claude.ai/artifact/11GacbU1yEDMqoTsspT3dZ
 

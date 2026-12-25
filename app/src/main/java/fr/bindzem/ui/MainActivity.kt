@@ -147,6 +147,9 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
     var musicDetail by remember { mutableStateOf<MusicDetail?>(null) }
     var showMusicFolders by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var showStats by rememberSaveable { mutableStateOf(false) }
+    var showKeywords by remember { mutableStateOf(false) }
     var showLanguage by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val playback by vm.player.state.collectAsState()
@@ -193,10 +196,12 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
 
     if (vm.showFeedErrors) FeedErrorsDialog(vm) { vm.showFeedErrors = false }
 
-    BackHandler(enabled = overlay != null || openFeed != null || musicDetail != null || musicMode || socialMode || tab != Tab.HOME) {
+    BackHandler(enabled = overlay != null || openFeed != null || searching || showStats || musicDetail != null || musicMode || socialMode || tab != Tab.HOME) {
         when {
             overlay != null -> overlay = null
             openFeed != null -> openFeed = null
+            searching -> searching = false
+            showStats -> showStats = false
             musicDetail != null -> musicDetail = null
             musicMode && musicTab != MusicTab.TRACKS -> musicTab = MusicTab.TRACKS
             musicMode -> musicMode = false
@@ -244,6 +249,19 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         FeedEpisodesScreen(vm, id, snackbar, onBack = { openFeed = null }, onOpen = openItem)
         return
     }
+    val miniPlayer: @Composable () -> Unit = {
+        if (playback.active) Box(Modifier.navigationBarsPadding()) {
+            AppMiniPlayer(vm, playback, onOpen = { overlay = if (playback.isVideo) Overlay.Video else Overlay.Player })
+        }
+    }
+    if (searching) {
+        SearchScreen(vm, snackbar, miniPlayer, onBack = { searching = false }, onOpen = openItem)
+        return
+    }
+    if (showStats) {
+        StatsScreen(vm, miniPlayer, onBack = { showStats = false })
+        return
+    }
     musicDetail?.let { d ->
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
             if (playback.active) Box(Modifier.navigationBarsPadding()) { AppMiniPlayer(vm, playback, onOpen = { overlay = Overlay.Player }) }
@@ -255,6 +273,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         return
     }
     if (showMusicFolders) MusicFolderDialog(vm) { showMusicFolders = false }
+    if (showKeywords) KeywordsDialog(vm) { showKeywords = false }
     if (showLanguage) LanguageDialog { showLanguage = false }
 
     Scaffold(
@@ -306,6 +325,8 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.menu)) }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.keywords)) }, onClick = { menuOpen = false; showKeywords = true })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.stats)) }, onClick = { menuOpen = false; showStats = true })
                             DropdownMenuItem(text = { Text(stringResource(R.string.import_menu)) }, onClick = {
                                 menuOpen = false
                                 importLauncher.launch(arrayOf("*/*"))
@@ -383,7 +404,7 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
                 onRequestPermission = { musicPermission.launch(vm.music.permission) },
                 onOpenDetail = { musicDetail = it },
             ) else when (tab) {
-                Tab.HOME -> HomeScreen(vm, openItem)
+                Tab.HOME -> HomeScreen(vm, onSearch = { vm.itemQuery.value = ""; searching = true }, onOpen = openItem)
                 Tab.NEWS -> QueueScreen(vm, FeedType.NEWS, openItem)
                 Tab.AUDIO -> QueueScreen(vm, FeedType.AUDIO, openItem)
                 Tab.VIDEO -> QueueScreen(vm, FeedType.VIDEO, openItem)

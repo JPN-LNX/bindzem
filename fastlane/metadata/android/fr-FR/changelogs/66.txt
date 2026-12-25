@@ -1,0 +1,8 @@
+• Dossiers d'abonnements, pour filtrer l'Accueil et Feeds
+• Abonnements endormis : rien de publié depuis six mois
+• Tout marquer comme lu, avec annulation
+• Mots masqués : cache les titres qui les contiennent
+• Recherche dans tous les épisodes et articles
+• Minuterie de sommeil : 15, 30, 60 min ou fin de l'épisode
+• Comptes Bluesky et Mastodon proposés pour un abonnement
+• Statistiques d'écoute, gardées sur le téléphone
