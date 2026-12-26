@@ -21,7 +21,7 @@ La fiche de l'appli (textes, icône, captures d'écran) est dans `fastlane/metad
 - **News / Audio / Vidéo** : la liste de lecture de chaque type. Balayer à droite = retirer ; appui long puis glisser = changer l'ordre. Les doublons (même épisode ajouté deux fois) sont retirés automatiquement.
 - **Feeds** : abonnements en grille de 3 colonnes, ordre alphabétique, filtres Tous / News / Audio / Vidéo. Appui sur une vignette : tous les épisodes de l'abonnement (glisser à gauche = liste de lecture). Appui long ou roue dentée : changer le type, activer l'audio seul (chaînes vidéo), se désabonner.
 - **Social** (sélecteur en haut) : comptes Mastodon (@nom@instance) et Bluesky (nom.bsky.social), fil de leurs publications. Seuls ces deux réseaux sont pris en charge.
-- **Musique** (sélecteur « Media | Social | Musique » en haut) : la musique du téléphone, dans un dossier au choix (menu ⋮). Onglets Morceaux, Artistes, Playlists (Récemment ajoutés : les 100 derniers morceaux ; Favoris avec étoile). Lecture aléatoire. Appui long sur un morceau : supprimer du téléphone.
+- **Musique** (sélecteur « Media | Social | Musique » en haut) : la musique du téléphone, dans un dossier au choix (menu ⋮). Onglets Morceaux, Artistes, Genres, Playlists (Récemment ajoutés : les 100 derniers morceaux ; Favoris avec étoile). Lecture aléatoire. Appui long sur un morceau : ajouter à une playlist, ou supprimer du téléphone.
 - Ajout d'un flux par son adresse, celle d'un site (détection du flux) ou d'une chaîne YouTube ; ou en partageant un lien vers BindZem.
 - Import des abonnements (menu ⋮) : OPML, export JSON de NewPipe, CSV Google Takeout des abonnements YouTube, base AntennaPod (.db : abonnements, liste de lecture avec positions, favoris). Export en OPML.
 - Lecture audio et vidéo en arrière-plan (Media3), mini-lecteur, sauts de 30 s, enchaînement automatique dans la liste.
@@ -70,6 +70,12 @@ Il mène à GitHub Sponsors. Il est masqué tant que la page n'est pas validée 
 
 - La lecture suit toujours la liste de lecture : un épisode lancé de l'Accueil, d'un abonnement, de la recherche ou des favoris est suivi de la liste de son type. Ajouts, retraits et changements d'ordre sont pris en compte pendant la lecture.
 - Alerte de nouvelle version : cherchée une fois par jour dans les Releases GitHub, à l'ouverture de l'appli. « Télécharger » ouvre l'APK dans le navigateur. Se coupe dans le menu ⋮. Absente quand BindZem est installée par F-Droid ou un autre magasin, qui la met à jour lui-même (liste `STORES` dans `Updates.kt`).
+
+## Ajouté en 0.13
+
+- Musique, playlists : « Nouvelle playlist » dans l'onglet Playlists. Ajout par appui long (morceau, artiste, genre) ou par cases à cocher avec recherche. Balayer à droite = retirer, sans effacer du téléphone ; appui long puis glisser = changer l'ordre. Un toucher lit la suite dans l'ordre.
+- Import et export de playlists au format M3U. À l'import, les morceaux sont retrouvés par leur nom de fichier, puis par artiste et titre.
+- Musique, onglet Genres, d'après le genre indiqué dans chaque fichier.
 
 ## Prévu ensuite
 

@@ -176,6 +176,27 @@
     <string name="track_folder">Dossier : %s</string>
     <string name="unknown_artist">Artiste inconnu</string>
     <string name="unknown_album">Album inconnu</string>
+    <string name="music_genres">Genres</string>
+    <string name="unknown_genre">Genre inconnu</string>
+    <string name="playlist_new">Nouvelle playlist</string>
+    <string name="playlist_name">Nom de la playlist</string>
+    <string name="playlist_rename">Renommer</string>
+    <string name="playlist_add_to">Ajouter à une playlist</string>
+    <string name="playlist_add_tracks">Ajouter des morceaux</string>
+    <string name="playlist_add_count">Ajouter (%d)</string>
+    <string name="playlist_added">Morceaux ajoutés à « %1$s » : %2$d</string>
+    <string name="playlist_already">Déjà dans « %s »</string>
+    <string name="playlist_remove">Retirer de la playlist</string>
+    <string name="playlist_track_removed">Morceau retiré de la playlist</string>
+    <string name="playlist_delete_confirm">La playlist « %s » sera supprimée. Ses morceaux restent sur le téléphone.</string>
+    <string name="playlist_empty">Cette playlist est vide.\nTouche « Ajouter des morceaux » pour en choisir dans ta bibliothèque.</string>
+    <string name="playlist_shuffle">Aléatoire</string>
+    <string name="playlist_import">Importer une playlist (M3U)</string>
+    <string name="playlist_import_missing">introuvables sur le téléphone : %d</string>
+    <string name="playlist_import_none">aucun morceau de ce fichier n\'est sur le téléphone</string>
+    <string name="playlist_export">Exporter en M3U</string>
+    <string name="playlist_exported">Playlist exportée</string>
+    <string name="track_search">Chercher un morceau</string>
     <string name="social_networks">Seuls les réseaux Mastodon et Bluesky sont pris en charge.</string>
     <string name="social_empty">Aucun compte suivi.\nAppuie sur + pour ajouter un compte Mastodon (@nom@instance) ou Bluesky (nom.bsky.social).</string>
     <string name="social_add">Ajouter un compte</string>
@@ -254,5 +275,10 @@
         <item quantity="one">%d morceau</item>
         <item quantity="many">%d morceaux</item>
         <item quantity="other">%d morceaux</item>
+    </plurals>
+    <plurals name="artists">
+        <item quantity="one">%d artiste</item>
+        <item quantity="many">%d artistes</item>
+        <item quantity="other">%d artistes</item>
     </plurals>
 </resources>

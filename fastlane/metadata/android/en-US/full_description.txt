@@ -13,7 +13,7 @@ The home screen shows everything new. Swipe left to add an item to the playlist,
 • Favourites are downloaded for offline listening
 • Sleep timer, and listening statistics that stay on your phone
 • Home screen widget
-• Player for the music on your phone
+• Player for the music on your phone, by artist or genre, with playlists (M3U import and export)
 
 <b>Follow</b>
 • Add a feed, website or channel by address, or search for podcasts and channels

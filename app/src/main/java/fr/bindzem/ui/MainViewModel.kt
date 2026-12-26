@@ -5,6 +5,7 @@ import fr.bindzem.i18n.str
 import fr.bindzem.R
 import android.app.Application
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,6 +17,8 @@ import fr.bindzem.data.ItemWithFeed
 import fr.bindzem.data.KeywordFilters
 import fr.bindzem.data.Repository
 import fr.bindzem.data.Update
+import fr.bindzem.music.M3u
+import fr.bindzem.music.Track
 import fr.bindzem.playback.PlaybackService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,6 +37,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 
 /** Message affiché en bas de l'écran, avec une action facultative (ex. « Annuler »). */
 data class UiMessage(val text: String, val actionLabel: String? = null, val long: Boolean = false, val action: (() -> Unit)? = null)
@@ -72,6 +77,61 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun scanMusic() = viewModelScope.launch { music.scan() }
+
+    /** Crée une playlist avec ces morceaux ; renvoie son numéro. */
+    fun createPlaylist(name: String, tracks: List<Track> = emptyList()): Long {
+        val p = music.playlists.create(name, tracks.map { it.key })
+        if (tracks.isNotEmpty()) say(UiMessage(str(R.string.playlist_added, p.name, p.keys.size)))
+        return p.id
+    }
+
+    fun addToPlaylist(id: Long, tracks: List<Track>) {
+        val name = music.playlists.get(id)?.name ?: return
+        val added = music.playlists.add(id, tracks.map { it.key })
+        say(UiMessage(if (added == 0) str(R.string.playlist_already, name) else str(R.string.playlist_added, name, added)))
+    }
+
+    /** Retire un morceau d'une playlist, sans l'effacer du téléphone. */
+    fun removeFromPlaylist(id: Long, track: Track) {
+        val index = music.playlists.get(id)?.keys?.indexOf(track.key)?.takeIf { it >= 0 } ?: return
+        music.playlists.remove(id, track.key)
+        say(UiMessage(str(R.string.playlist_track_removed), str(R.string.action_undo)) { music.playlists.restore(id, track.key, index) })
+    }
+
+    fun importPlaylist(uri: Uri) = viewModelScope.launch {
+        try {
+            val cr = getApplication<Application>().contentResolver
+            if (!music.scanned.value) music.scan()
+            val library = music.allTracks.value
+            val (name, keys) = withContext(Dispatchers.IO) {
+                // Une playlist est un petit fichier de texte : au-delà, c'est un autre fichier choisi par erreur.
+                val bytes = cr.openInputStream(uri)?.use { it.readBytesUpTo(MAX_PLAYLIST_BYTES) } ?: throw Exception(str(R.string.import_unreadable))
+                val parsed = M3u.parse(M3u.decode(bytes))
+                val fileName = cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                val name = parsed.name ?: fileName?.substringBeforeLast('.')?.trim()?.ifEmpty { null } ?: str(R.string.playlist_new)
+                name to M3u.match(parsed.entries, library.map { M3u.Candidate(it.key, it.path, it.artist, it.title) })
+            }
+            val found = keys.filterNotNull()
+            if (found.isEmpty()) throw Exception(str(R.string.playlist_import_none))
+            val p = music.playlists.create(name, found)
+            val missing = keys.size - found.size
+            say(UiMessage(str(R.string.playlist_added, p.name, p.keys.size) + if (missing > 0) " · " + str(R.string.playlist_import_missing, missing) else "", long = true))
+        } catch (e: Exception) {
+            say(UiMessage(str(R.string.import_failed, e.message ?: e.javaClass.simpleName), long = true))
+        }
+    }
+
+    fun exportPlaylist(name: String, tracks: List<Track>, uri: Uri) = viewModelScope.launch {
+        try {
+            withContext(Dispatchers.IO) {
+                val out = getApplication<Application>().contentResolver.openOutputStream(uri, "wt") ?: throw Exception(str(R.string.import_unreadable))
+                out.use { it.write(M3u.write(name, tracks).toByteArray()) }
+            }
+            say(UiMessage(str(R.string.playlist_exported)))
+        } catch (e: Exception) {
+            say(UiMessage(str(R.string.export_failed, e.message ?: e.javaClass.simpleName)))
+        }
+    }
 
     val socialItems = repo.dao.socialItems().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -294,4 +354,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun message(text: String) = say(UiMessage(text))
+
+    private fun InputStream.readBytesUpTo(max: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val n = read(buffer)
+            if (n < 0) return out.toByteArray()
+            if (out.size() + n > max) throw Exception(str(R.string.import_unreadable))
+            out.write(buffer, 0, n)
+        }
+    }
+
+    private companion object {
+        const val MAX_PLAYLIST_BYTES = 5 * 1024 * 1024
+    }
 }

@@ -176,6 +176,27 @@
     <string name="track_folder">Папка: %s</string>
     <string name="unknown_artist">Неизвестный исполнитель</string>
     <string name="unknown_album">Неизвестный альбом</string>
+    <string name="music_genres">Жанры</string>
+    <string name="unknown_genre">Неизвестный жанр</string>
+    <string name="playlist_new">Новый плейлист</string>
+    <string name="playlist_name">Название плейлиста</string>
+    <string name="playlist_rename">Переименовать</string>
+    <string name="playlist_add_to">Добавить в плейлист</string>
+    <string name="playlist_add_tracks">Добавить треки</string>
+    <string name="playlist_add_count">Добавить (%d)</string>
+    <string name="playlist_added">Добавлено треков в «%1$s»: %2$d</string>
+    <string name="playlist_already">Уже есть в «%s»</string>
+    <string name="playlist_remove">Убрать из плейлиста</string>
+    <string name="playlist_track_removed">Трек убран из плейлиста</string>
+    <string name="playlist_delete_confirm">Плейлист «%s» будет удалён. Его треки останутся на телефоне.</string>
+    <string name="playlist_empty">Этот плейлист пуст.\nНажмите «Добавить треки», чтобы выбрать их из медиатеки.</string>
+    <string name="playlist_shuffle">Вперемешку</string>
+    <string name="playlist_import">Импортировать плейлист (M3U)</string>
+    <string name="playlist_import_missing">не найдено на телефоне: %d</string>
+    <string name="playlist_import_none">ни одного трека из этого файла нет на телефоне</string>
+    <string name="playlist_export">Экспортировать в M3U</string>
+    <string name="playlist_exported">Плейлист экспортирован</string>
+    <string name="track_search">Поиск треков</string>
     <string name="social_networks">Поддерживаются только Mastodon и Bluesky.</string>
     <string name="social_empty">Вы ни на кого не подписаны.\nНажмите +, чтобы добавить аккаунт Mastodon (@name@instance) или Bluesky (name.bsky.social).</string>
     <string name="social_add">Добавить аккаунт</string>
@@ -258,5 +279,11 @@
         <item quantity="few">%d трека</item>
         <item quantity="many">%d треков</item>
         <item quantity="other">%d трека</item>
+    </plurals>
+    <plurals name="artists">
+        <item quantity="one">%d исполнитель</item>
+        <item quantity="few">%d исполнителя</item>
+        <item quantity="many">%d исполнителей</item>
+        <item quantity="other">%d исполнителя</item>
     </plurals>
 </resources>

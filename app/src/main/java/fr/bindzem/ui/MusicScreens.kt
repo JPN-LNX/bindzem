@@ -44,7 +44,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MusicNote
@@ -75,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import fr.bindzem.music.Genres
 import fr.bindzem.music.Track
 import kotlinx.coroutines.launch
 
@@ -82,11 +84,18 @@ import kotlinx.coroutines.launch
 enum class MusicTab(@StringRes val label: Int, val icon: ImageVector) {
     TRACKS(R.string.music_tracks, Icons.Outlined.MusicNote),
     ARTISTS(R.string.music_artists, Icons.Outlined.Person),
+    GENRES(R.string.music_genres, Icons.Outlined.Category),
     PLAYLISTS(R.string.music_playlists, Icons.AutoMirrored.Outlined.PlaylistPlay),
 }
 
-/** Liste de morceaux ouverte depuis un album, un artiste, une playlist ou la file. [favorites] : la playlist Favoris. */
-data class MusicDetail(val title: String, val tracks: List<Track>, val current: Int = -1, val favorites: Boolean = false)
+/**
+ * Liste de morceaux ouverte depuis un artiste, un genre ou une playlist. [favorites] : la playlist Favoris.
+ * [playlist] : numéro d'une playlist créée par l'utilisateur, dont le nom et les morceaux sont alors lus en direct.
+ */
+data class MusicDetail(val title: String, val tracks: List<Track>, val current: Int = -1, val favorites: Boolean = false, val playlist: Long? = null)
+
+/** Morceaux rangés par album, dans l'ordre de l'album. */
+fun byAlbum(tracks: List<Track>) = tracks.sortedWith(compareBy({ it.album.lowercase() }, { it.trackNo }, { it.title.lowercase() }))
 
 @Composable
 fun MusicTabScreen(vm: MainViewModel, tab: MusicTab, onRequestPermission: () -> Unit, onOpenDetail: (MusicDetail) -> Unit) {
@@ -113,9 +122,19 @@ fun MusicTabScreen(vm: MainViewModel, tab: MusicTab, onRequestPermission: () -> 
                 item { ShuffleButton(vm, tracks) }
                 items(artists, key = { it.first }) { (artist, list) ->
                     val albums = list.map { it.album }.distinct().size
-                    GroupRow(art = list.first().artUri, icon = Icons.Outlined.Person, title = artist, subtitle = pluralStringResource(R.plurals.albums, albums, albums) + " · " + pluralStringResource(R.plurals.tracks, list.size, list.size)) {
-                        onOpenDetail(MusicDetail(artist, list.sortedWith(compareBy({ it.album.lowercase() }, { it.trackNo }, { it.title.lowercase() }))))
-                    }
+                    TrackGroupRow(vm, Icons.Outlined.Person, artist, pluralStringResource(R.plurals.albums, albums, albums) + " · " + pluralStringResource(R.plurals.tracks, list.size, list.size), byAlbum(list), onOpenDetail)
+                    HorizontalDivider()
+                }
+            }
+        }
+        MusicTab.GENRES -> {
+            val unknown = stringResource(R.string.unknown_genre)
+            val genres = remember(tracks) { Genres.group(tracks) }
+            LazyColumn(Modifier.fillMaxSize()) {
+                item { ShuffleButton(vm, tracks) }
+                items(genres, key = { it.first ?: "" }) { (genre, list) ->
+                    val artists = list.map { it.artist }.distinct().size
+                    TrackGroupRow(vm, Icons.Outlined.Category, genre ?: unknown, pluralStringResource(R.plurals.artists, artists, artists) + " · " + pluralStringResource(R.plurals.tracks, list.size, list.size), list, onOpenDetail)
                     HorizontalDivider()
                 }
             }
@@ -125,6 +144,14 @@ fun MusicTabScreen(vm: MainViewModel, tab: MusicTab, onRequestPermission: () -> 
             val favoritesTitle = stringResource(R.string.favorites)
             val recent = vm.music.recent(tracks)
             val favorites = vm.music.favoriteTracks(tracks, favs)
+            val playlists by vm.music.playlists.all.collectAsState()
+            val library by vm.music.allTracks.collectAsState()
+            val byKey = remember(library) { library.associateBy { it.key } }
+            var creating by remember { mutableStateOf(false) }
+            val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importPlaylist(it) } }
+            if (creating) PlaylistNameDialog(null, onClose = { creating = false }) { name ->
+                onOpenDetail(MusicDetail(name, emptyList(), playlist = vm.createPlaylist(name)))
+            }
             LazyColumn(Modifier.fillMaxSize()) {
                 item {
                     // Playlists : mélange des récents et des favoris.
@@ -138,6 +165,7 @@ fun MusicTabScreen(vm: MainViewModel, tab: MusicTab, onRequestPermission: () -> 
                     }
                     HorizontalDivider()
                 }
+                userPlaylists(vm, playlists, byKey, onOpenDetail, onNew = { creating = true }, onImport = { importer.launch(arrayOf("*/*")) })
             }
         }
     }
@@ -156,6 +184,8 @@ fun TrackList(
     val delete = rememberTrackDeleter(vm)
     var menuFor by remember { mutableStateOf<Int?>(null) }
     var confirm by remember { mutableStateOf<Track?>(null) }
+    var adding by remember { mutableStateOf<Track?>(null) }
+    adding?.let { AddToPlaylistDialog(vm, listOf(it)) { adding = null } }
     LazyColumn(Modifier.fillMaxSize()) {
         header?.let { h -> item { h() } }
         itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { index, t ->
@@ -168,6 +198,7 @@ fun TrackList(
                     onStar = { vm.music.toggleFavorite(t) },
                 )
                 DropdownMenu(expanded = menuFor == index, onDismissRequest = { menuFor = null }) {
+                    AddToPlaylistItem { menuFor = null; adding = t }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.track_delete)) },
                         leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
@@ -236,7 +267,7 @@ fun rememberTrackDeleter(vm: MainViewModel): (Track) -> Unit {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun TrackRow(t: Track, favorite: Boolean, playing: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onStar: () -> Unit) {
+fun TrackRow(t: Track, favorite: Boolean, playing: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?, onStar: () -> Unit) {
     Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         AsyncImage(
             model = t.artUri, contentDescription = null, contentScale = ContentScale.Crop,
@@ -261,9 +292,22 @@ fun TrackRow(t: Track, favorite: Boolean, playing: Boolean, onClick: () -> Unit,
     }
 }
 
+/** Artiste ou genre : un toucher ouvre ses morceaux, un appui long propose de tous les ajouter à une playlist. */
 @Composable
-private fun GroupRow(art: android.net.Uri?, icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun TrackGroupRow(vm: MainViewModel, icon: ImageVector, title: String, subtitle: String, tracks: List<Track>, onOpenDetail: (MusicDetail) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    Box {
+        GroupRow(tracks.first().artUri, icon, title, subtitle, onLongClick = { menu = true }) { onOpenDetail(MusicDetail(title, tracks)) }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) { AddToPlaylistItem { menu = false; adding = true } }
+    }
+    if (adding) AddToPlaylistDialog(vm, tracks) { adding = false }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun GroupRow(art: android.net.Uri?, icon: ImageVector, title: String, subtitle: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             if (art != null) AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -276,10 +320,14 @@ private fun GroupRow(art: android.net.Uri?, icon: ImageVector, title: String, su
     }
 }
 
-/** Album, artiste, playlist ou file d'attente : la liste de ses morceaux, avec « Tout lire ». */
+/** Artiste, genre ou playlist : la liste de ses morceaux, avec « Tout lire ». */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MusicDetailScreen(vm: MainViewModel, detail: MusicDetail, onBack: () -> Unit) {
+    if (detail.playlist != null) {
+        PlaylistScreen(vm, detail.playlist, onBack)
+        return
+    }
     val favs by vm.music.favorites.collectAsState()
     val playback by vm.player.state.collectAsState()
     // Playlist Favoris : la liste suit les étoiles en direct.
@@ -288,6 +336,8 @@ fun MusicDetailScreen(vm: MainViewModel, detail: MusicDetail, onBack: () -> Unit
     val base = detail.tracks.filter { it.id in ids }
     val tracks = if (detail.favorites) base.filter { it.key in favs } else base
     val current = if (playback.isMusic) tracks.indexOfFirst { it.id == playback.musicId } else -1
+    var adding by remember { mutableStateOf(false) }
+    if (adding) AddToPlaylistDialog(vm, tracks) { adding = false }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -295,6 +345,7 @@ fun MusicDetailScreen(vm: MainViewModel, detail: MusicDetail, onBack: () -> Unit
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
                 actions = {
                     if (tracks.isNotEmpty()) {
+                        IconButton(onClick = { adding = true }) { Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, stringResource(R.string.playlist_add_to)) }
                         IconButton(onClick = { vm.player.playMusic(tracks.shuffled(), 0) }) { Icon(Icons.Filled.Shuffle, stringResource(R.string.shuffle)) }
                     }
                 },

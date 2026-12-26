@@ -13,7 +13,7 @@ L'Accueil montre toutes les nouveautés. Glisse à gauche pour ajouter à la lis
 • Favoris téléchargés pour être écoutés sans connexion
 • Minuterie de sommeil et statistiques d'écoute, gardées sur le téléphone
 • Widget d'écran d'accueil
-• Lecteur pour la musique du téléphone
+• Lecteur pour la musique du téléphone, par artiste ou par genre, avec playlists (import et export M3U)
 
 <b>Suivre</b>
 • Ajout par l'adresse d'un flux, d'un site ou d'une chaîne, ou par recherche de podcasts et de chaînes
