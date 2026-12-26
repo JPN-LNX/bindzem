@@ -176,6 +176,27 @@
     <string name="track_folder">フォルダ：%s</string>
     <string name="unknown_artist">不明なアーティスト</string>
     <string name="unknown_album">不明なアルバム</string>
+    <string name="music_genres">ジャンル</string>
+    <string name="unknown_genre">不明なジャンル</string>
+    <string name="playlist_new">新しいプレイリスト</string>
+    <string name="playlist_name">プレイリスト名</string>
+    <string name="playlist_rename">名前を変更</string>
+    <string name="playlist_add_to">プレイリストに追加</string>
+    <string name="playlist_add_tracks">曲を追加</string>
+    <string name="playlist_add_count">追加（%d）</string>
+    <string name="playlist_added">「%1$s」に追加した曲：%2$d</string>
+    <string name="playlist_already">「%s」に追加済みです</string>
+    <string name="playlist_remove">プレイリストから外す</string>
+    <string name="playlist_track_removed">曲をプレイリストから外しました</string>
+    <string name="playlist_delete_confirm">プレイリスト「%s」を削除します。曲は端末に残ります。</string>
+    <string name="playlist_empty">このプレイリストは空です。\n「曲を追加」をタップして、ライブラリから選んでください。</string>
+    <string name="playlist_shuffle">シャッフル</string>
+    <string name="playlist_import">プレイリストをインポート（M3U）</string>
+    <string name="playlist_import_missing">端末で見つからない曲：%d</string>
+    <string name="playlist_import_none">このファイルの曲は端末にありません</string>
+    <string name="playlist_export">M3U でエクスポート</string>
+    <string name="playlist_exported">プレイリストをエクスポートしました</string>
+    <string name="track_search">曲を検索</string>
     <string name="social_networks">対応しているのは Mastodon と Bluesky のみです。</string>
     <string name="social_empty">フォロー中のアカウントはありません。\n+ をタップして Mastodon（@name@instance）または Bluesky（name.bsky.social）のアカウントを追加してください。</string>
     <string name="social_add">アカウントを追加</string>
@@ -246,5 +267,8 @@
     </plurals>
     <plurals name="tracks">
         <item quantity="other">%d 曲</item>
+    </plurals>
+    <plurals name="artists">
+        <item quantity="other">アーティスト %d 組</item>
     </plurals>
 </resources>

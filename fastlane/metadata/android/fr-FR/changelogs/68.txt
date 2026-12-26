@@ -1,0 +1,7 @@
+Onglet Musique :
+• Crée tes playlists : « Nouvelle playlist » dans l'onglet Playlists
+• Ajoute un morceau, un artiste ou un genre par un appui long, ou coche plusieurs morceaux à la fois
+• Glisse un morceau pour changer l'ordre, balaie-le pour le retirer
+• Lecture dans l'ordre ou aléatoire
+• Import et export des playlists au format M3U
+• Nouvel onglet Genres

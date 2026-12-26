@@ -176,6 +176,27 @@
     <string name="track_folder">المجلد: %s</string>
     <string name="unknown_artist">فنان غير معروف</string>
     <string name="unknown_album">ألبوم غير معروف</string>
+    <string name="music_genres">الأنواع</string>
+    <string name="unknown_genre">نوع غير معروف</string>
+    <string name="playlist_new">قائمة جديدة</string>
+    <string name="playlist_name">اسم القائمة</string>
+    <string name="playlist_rename">إعادة التسمية</string>
+    <string name="playlist_add_to">إضافة إلى قائمة</string>
+    <string name="playlist_add_tracks">إضافة مقاطع</string>
+    <string name="playlist_add_count">إضافة (%d)</string>
+    <string name="playlist_added">المقاطع المضافة إلى «%1$s»: %2$d</string>
+    <string name="playlist_already">موجود بالفعل في «%s»</string>
+    <string name="playlist_remove">إزالة من القائمة</string>
+    <string name="playlist_track_removed">أُزيل المقطع من القائمة</string>
+    <string name="playlist_delete_confirm">ستُحذف القائمة «%s». ستبقى مقاطعها على الهاتف.</string>
+    <string name="playlist_empty">هذه القائمة فارغة.\nالمس «إضافة مقاطع» للاختيار من مكتبتك.</string>
+    <string name="playlist_shuffle">عشوائي</string>
+    <string name="playlist_import">استيراد قائمة (M3U)</string>
+    <string name="playlist_import_missing">غير موجودة على الهاتف: %d</string>
+    <string name="playlist_import_none">لا يوجد أي مقطع من هذا الملف على الهاتف</string>
+    <string name="playlist_export">تصدير بصيغة M3U</string>
+    <string name="playlist_exported">صُدّرت القائمة</string>
+    <string name="track_search">البحث عن مقطع</string>
     <string name="social_networks">الشبكتان المدعومتان هما Mastodon وBluesky فقط.</string>
     <string name="social_empty">لا تتابع أي حساب.\nالمس + لإضافة حساب Mastodon (\u2066@name@instance\u2069) أو Bluesky (\u2066name.bsky.social\u2069).</string>
     <string name="social_add">إضافة حساب</string>
@@ -266,5 +287,13 @@
         <item quantity="few">%d مقاطع</item>
         <item quantity="many">%d مقطعًا</item>
         <item quantity="other">%d مقطع</item>
+    </plurals>
+    <plurals name="artists">
+        <item quantity="zero">لا فنانين</item>
+        <item quantity="one">فنان واحد</item>
+        <item quantity="two">فنانان</item>
+        <item quantity="few">%d فنانين</item>
+        <item quantity="many">%d فنانًا</item>
+        <item quantity="other">%d فنان</item>
     </plurals>
 </resources>

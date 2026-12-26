@@ -30,6 +30,9 @@ data class Track(
     val folder: String,
     /** Identifiant stable (dossier + nom de fichier), pour garder les favoris après une réindexation. */
     val key: String,
+    /** Chemin complet du fichier, écrit dans les playlists exportées. */
+    val path: String,
+    val genres: List<String>,
 ) {
     val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
     val artUri: Uri get() = ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), albumId)
@@ -44,7 +47,12 @@ class MusicLibrary(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("music", Context.MODE_PRIVATE)
 
-    private var all: List<Track> = emptyList()
+    val playlists = Playlists(appContext)
+
+    private val _allTracks = MutableStateFlow<List<Track>>(emptyList())
+    /** Toute la musique du téléphone, sans tenir compte du dossier choisi : une playlist peut contenir des morceaux d'ailleurs. */
+    val allTracks: StateFlow<List<Track>> = _allTracks
+    private var all: List<Track> by _allTracks::value
     private val _tracks = MutableStateFlow<List<Track>>(emptyList())
     /** Morceaux du dossier choisi, par titre. */
     val tracks: StateFlow<List<Track>> = _tracks
@@ -74,11 +82,14 @@ class MusicLibrary(context: Context) {
             @Suppress("DEPRECATION") MediaStore.Audio.Media.DATA,
         )
         if (Build.VERSION.SDK_INT >= 29) cols.add(MediaStore.Audio.Media.RELATIVE_PATH)
+        if (Build.VERSION.SDK_INT >= 30) cols.add(MediaStore.Audio.Media.GENRE)
+        val oldGenres = if (Build.VERSION.SDK_INT < 30) genresBeforeAndroid11() else emptyMap()
         appContext.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols.toTypedArray(),
             "${MediaStore.Audio.Media.IS_MUSIC} != 0", null, null,
         )?.use { c ->
             val iRel = if (Build.VERSION.SDK_INT >= 29) c.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH) else -1
+            val iGenre = if (Build.VERSION.SDK_INT >= 30) c.getColumnIndex(MediaStore.Audio.Media.GENRE) else -1
             while (c.moveToNext()) {
                 val name = c.getString(8).orEmpty()
                 val folder = (if (iRel >= 0) c.getString(iRel) else null) ?: run {
@@ -99,6 +110,8 @@ class MusicLibrary(context: Context) {
                         trackNo = c.getInt(7) % 1000,
                         folder = folder,
                         key = folder + name,
+                        path = c.getString(9) ?: "/storage/emulated/0/$folder$name",
+                        genres = if (iGenre >= 0) Genres.parse(c.getString(iGenre)) else oldGenres[c.getLong(0)].orEmpty(),
                     )
                 )
             }
@@ -106,6 +119,23 @@ class MusicLibrary(context: Context) {
         all = list.sortedBy { it.title.lowercase() }
         applyFolder()
         _scanned.value = true
+    }
+
+    /** Genres de chaque morceau : avant Android 11, ils sont dans une table à part, à lire genre par genre. */
+    private fun genresBeforeAndroid11(): Map<Long, List<String>> {
+        val cr = appContext.contentResolver
+        val genres = mutableListOf<Pair<Long, List<String>>>()
+        cr.query(
+            MediaStore.Audio.Genres.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Audio.Genres._ID, MediaStore.Audio.Genres.NAME), null, null, null,
+        )?.use { c -> while (c.moveToNext()) genres.add(c.getLong(0) to Genres.parse(c.getString(1))) }
+        val byTrack = mutableMapOf<Long, List<String>>()
+        for ((id, names) in genres) {
+            if (names.isEmpty()) continue
+            cr.query(
+                MediaStore.Audio.Genres.Members.getContentUri("external", id), arrayOf(MediaStore.Audio.Genres.Members.AUDIO_ID), null, null, null,
+            )?.use { c -> while (c.moveToNext()) byTrack.merge(c.getLong(0), names) { a, b -> (a + b).distinctBy { it.lowercase() } } }
+        }
+        return byTrack
     }
 
     private fun applyFolder() {
@@ -154,6 +184,7 @@ class MusicLibrary(context: Context) {
         all = all.filter { it.id != t.id }
         applyFolder()
         if (t.key in _favorites.value) toggleFavorite(t)
+        playlists.forget(t.key)
     }
 
     // ---------- File d'attente de la musique (séparée de la liste de lecture des flux) ----------

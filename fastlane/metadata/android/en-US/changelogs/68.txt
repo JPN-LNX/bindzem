@@ -1,0 +1,7 @@
+Music tab:
+• Create your own playlists: "New playlist" in the Playlists tab
+• Long-press a track, artist or genre to add it, or tick several tracks at once
+• Drag a track to change the order, swipe it to remove it
+• Play in order or shuffled
+• Import and export playlists as M3U files
+• New Genres tab

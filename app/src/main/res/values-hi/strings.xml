@@ -176,6 +176,27 @@
     <string name="track_folder">फ़ोल्डर: %s</string>
     <string name="unknown_artist">अज्ञात कलाकार</string>
     <string name="unknown_album">अज्ञात एल्बम</string>
+    <string name="music_genres">शैलियां</string>
+    <string name="unknown_genre">अज्ञात शैली</string>
+    <string name="playlist_new">नई प्लेलिस्ट</string>
+    <string name="playlist_name">प्लेलिस्ट का नाम</string>
+    <string name="playlist_rename">नाम बदलें</string>
+    <string name="playlist_add_to">किसी प्लेलिस्ट में जोड़ें</string>
+    <string name="playlist_add_tracks">गाने जोड़ें</string>
+    <string name="playlist_add_count">जोड़ें (%d)</string>
+    <string name="playlist_added">“%1$s” में जोड़े गए गाने: %2$d</string>
+    <string name="playlist_already">“%s” में पहले से है</string>
+    <string name="playlist_remove">प्लेलिस्ट से हटाएं</string>
+    <string name="playlist_track_removed">गाना प्लेलिस्ट से हटाया गया</string>
+    <string name="playlist_delete_confirm">“%s” प्लेलिस्ट मिटा दी जाएगी। इसके गाने फ़ोन पर बने रहेंगे।</string>
+    <string name="playlist_empty">यह प्लेलिस्ट खाली है।\nअपनी लाइब्रेरी से चुनने के लिए “गाने जोड़ें” पर टैप करें।</string>
+    <string name="playlist_shuffle">शफ़ल</string>
+    <string name="playlist_import">प्लेलिस्ट इंपोर्ट करें (M3U)</string>
+    <string name="playlist_import_missing">फ़ोन पर नहीं मिले: %d</string>
+    <string name="playlist_import_none">इस फ़ाइल का कोई भी गाना फ़ोन पर नहीं है</string>
+    <string name="playlist_export">M3U में एक्सपोर्ट करें</string>
+    <string name="playlist_exported">प्लेलिस्ट एक्सपोर्ट हो गई</string>
+    <string name="track_search">गाने खोजें</string>
     <string name="social_networks">सिर्फ़ Mastodon और Bluesky काम करते हैं।</string>
     <string name="social_empty">आप किसी खाते को फ़ॉलो नहीं कर रहे हैं।\nMastodon (@name@instance) या Bluesky (name.bsky.social) खाता जोड़ने के लिए + पर टैप करें।</string>
     <string name="social_add">खाता जोड़ें</string>
@@ -250,5 +271,9 @@
     <plurals name="tracks">
         <item quantity="one">%d गाना</item>
         <item quantity="other">%d गाने</item>
+    </plurals>
+    <plurals name="artists">
+        <item quantity="one">%d कलाकार</item>
+        <item quantity="other">%d कलाकार</item>
     </plurals>
 </resources>

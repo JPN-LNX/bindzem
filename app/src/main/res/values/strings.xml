@@ -177,6 +177,27 @@
     <string name="track_folder">Folder: %s</string>
     <string name="unknown_artist">Unknown artist</string>
     <string name="unknown_album">Unknown album</string>
+    <string name="music_genres">Genres</string>
+    <string name="unknown_genre">Unknown genre</string>
+    <string name="playlist_new">New playlist</string>
+    <string name="playlist_name">Playlist name</string>
+    <string name="playlist_rename">Rename</string>
+    <string name="playlist_add_to">Add to a playlist</string>
+    <string name="playlist_add_tracks">Add tracks</string>
+    <string name="playlist_add_count">Add (%d)</string>
+    <string name="playlist_added">Tracks added to “%1$s”: %2$d</string>
+    <string name="playlist_already">Already in “%s”</string>
+    <string name="playlist_remove">Remove from playlist</string>
+    <string name="playlist_track_removed">Track removed from the playlist</string>
+    <string name="playlist_delete_confirm">The “%s” playlist will be deleted. Its tracks stay on the phone.</string>
+    <string name="playlist_empty">This playlist is empty.\nTap “Add tracks” to choose some from your library.</string>
+    <string name="playlist_shuffle">Shuffle</string>
+    <string name="playlist_import">Import a playlist (M3U)</string>
+    <string name="playlist_import_missing">not found on the phone: %d</string>
+    <string name="playlist_import_none">none of the tracks in this file are on the phone</string>
+    <string name="playlist_export">Export as M3U</string>
+    <string name="playlist_exported">Playlist exported</string>
+    <string name="track_search">Search tracks</string>
     <string name="social_networks">Only Mastodon and Bluesky are supported.</string>
     <string name="social_empty">You are not following any accounts.\nTap + to add a Mastodon (@name@instance) or Bluesky (name.bsky.social) account.</string>
     <string name="social_add">Add an account</string>
@@ -251,5 +272,9 @@
     <plurals name="tracks">
         <item quantity="one">%d track</item>
         <item quantity="other">%d tracks</item>
+    </plurals>
+    <plurals name="artists">
+        <item quantity="one">%d artist</item>
+        <item quantity="other">%d artists</item>
     </plurals>
 </resources>

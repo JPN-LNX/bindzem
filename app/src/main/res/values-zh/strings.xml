@@ -176,6 +176,27 @@
     <string name="track_folder">文件夹：%s</string>
     <string name="unknown_artist">未知艺人</string>
     <string name="unknown_album">未知专辑</string>
+    <string name="music_genres">流派</string>
+    <string name="unknown_genre">未知流派</string>
+    <string name="playlist_new">新建播放列表</string>
+    <string name="playlist_name">播放列表名称</string>
+    <string name="playlist_rename">重命名</string>
+    <string name="playlist_add_to">添加到播放列表</string>
+    <string name="playlist_add_tracks">添加歌曲</string>
+    <string name="playlist_add_count">添加（%d）</string>
+    <string name="playlist_added">已添加到“%1$s”的歌曲：%2$d</string>
+    <string name="playlist_already">已在“%s”中</string>
+    <string name="playlist_remove">从播放列表中移除</string>
+    <string name="playlist_track_removed">歌曲已从播放列表中移除</string>
+    <string name="playlist_delete_confirm">将删除播放列表“%s”。其中的歌曲会保留在手机上。</string>
+    <string name="playlist_empty">此播放列表为空。\n点按“添加歌曲”，从音乐库中选择。</string>
+    <string name="playlist_shuffle">随机播放</string>
+    <string name="playlist_import">导入播放列表（M3U）</string>
+    <string name="playlist_import_missing">手机上未找到：%d</string>
+    <string name="playlist_import_none">此文件中的歌曲都不在手机上</string>
+    <string name="playlist_export">导出为 M3U</string>
+    <string name="playlist_exported">播放列表已导出</string>
+    <string name="track_search">搜索歌曲</string>
     <string name="social_networks">仅支持 Mastodon 和 Bluesky。</string>
     <string name="social_empty">尚未关注任何账号。\n点按 + 添加 Mastodon（@name@instance）或 Bluesky（name.bsky.social）账号。</string>
     <string name="social_add">添加账号</string>
@@ -246,5 +267,8 @@
     </plurals>
     <plurals name="tracks">
         <item quantity="other">%d 首歌曲</item>
+    </plurals>
+    <plurals name="artists">
+        <item quantity="other">%d 位艺人</item>
     </plurals>
 </resources>
