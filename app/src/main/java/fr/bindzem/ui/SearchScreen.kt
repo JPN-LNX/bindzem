@@ -45,7 +45,7 @@ import fr.bindzem.data.ItemWithFeed
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchScreen(vm: MainViewModel, snackbar: SnackbarHostState, bottomBar: @Composable () -> Unit, onBack: () -> Unit, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
+fun SearchScreen(vm: MainViewModel, snackbar: SnackbarHostState, bottomBar: @Composable () -> Unit, onBack: () -> Unit, onOpen: (ItemWithFeed) -> Unit) {
     val query by vm.itemQuery.collectAsState()
     val results by vm.itemResults.collectAsState()
     val focus = remember { FocusRequester() }
@@ -53,7 +53,7 @@ fun SearchScreen(vm: MainViewModel, snackbar: SnackbarHostState, bottomBar: @Com
     // Clavier ouvert à l'arrivée, mais pas au retour d'un article.
     LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
     var info by remember { mutableStateOf<ItemWithFeed?>(null) }
-    info?.let { EpisodeInfoSheet(vm, it, onPlay = { onOpen(it, listOf(it)) }) { info = null } }
+    info?.let { EpisodeInfoSheet(vm, it, onPlay = { onOpen(it) }) { info = null } }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = bottomBar,

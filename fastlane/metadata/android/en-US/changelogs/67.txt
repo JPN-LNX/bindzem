@@ -1,0 +1,3 @@
+• Playback always continues with your playlist, even when an episode is started from Home or a subscription
+• The playlist can change during playback: additions, removals and order are followed
+• Alert when a new version is available (can be turned off in the ⋮ menu)

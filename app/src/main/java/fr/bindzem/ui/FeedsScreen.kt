@@ -89,7 +89,7 @@ import fr.bindzem.data.ItemWithFeed
 /** Onglet Feeds : tous les abonnements, en grille de 3 colonnes par ordre alphabétique. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit, onOpenFeed: (Long) -> Unit, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit) {
+fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit, onOpenFeed: (Long) -> Unit, onOpen: (ItemWithFeed) -> Unit) {
     val feeds by vm.feeds.collectAsState()
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
@@ -215,7 +215,7 @@ fun FeedsScreen(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> U
     onlineQuery?.let { OnlineSearchDialog(vm, it, onlineVideos, { v -> onlineVideos = v }, onPlay = { hit ->
             // La fenêtre se ferme : le mini-lecteur et les messages d'erreur sont visibles.
             onlineQuery = null
-            vm.openVideo(hit) { item -> onOpen(item, listOf(item)) }
+            vm.openVideo(hit, onOpen)
         }) { onlineQuery = null } }
     options?.let { f ->
         // On relit le flux à jour (le type peut avoir changé).

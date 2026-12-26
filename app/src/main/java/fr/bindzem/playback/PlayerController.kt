@@ -11,6 +11,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import fr.bindzem.data.FeedType
 import fr.bindzem.data.ItemWithFeed
 import fr.bindzem.data.Repository
 import fr.bindzem.music.MusicLibrary
@@ -21,9 +22,30 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
+
+/**
+ * Suite de la lecture : la liste de lecture [queue], après l'élément en cours.
+ * Un élément lancé d'ailleurs (Accueil, abonnement, recherche) est suivi de toute la liste.
+ */
+class QueueFollower {
+    /** Éléments placés avant celui en cours dans la liste : la lecture ne revient pas dessus. */
+    private var skipped = emptySet<Long>()
+
+    fun reset() {
+        skipped = emptySet()
+    }
+
+    fun after(current: Long, queue: List<Long>): List<Long> {
+        // L'élément en cours quitte la liste dès 90 % : on garde alors ce qu'on savait de sa place.
+        val at = queue.indexOf(current)
+        if (at >= 0) skipped = queue.take(at).toSet()
+        return queue.filter { it != current && it !in skipped }
+    }
+}
 
 /** État de lecture affiché par le mini-lecteur et l'écran de lecture. */
 data class PlaybackState(
@@ -66,6 +88,43 @@ class PlayerController(private val context: Context, private val repo: Repositor
     /** Le lecteur, pour l'affichage vidéo. */
     val player: Player? get() = controller
 
+    // ---------- Suite de la lecture ----------
+
+    /** Listes de lecture de tous les types, tenues à jour. */
+    private var queue = emptyList<ItemWithFeed>()
+    private val follower = QueueFollower()
+
+    /** Type de l'élément lancé : la lecture suit la liste de ce type. */
+    private var playingType = FeedType.AUDIO
+
+    init {
+        scope.launch {
+            repo.dao.queuedIds().distinctUntilChanged().collect {
+                queue = repo.dao.queuedList()
+                followQueue()
+            }
+        }
+    }
+
+    private fun following(current: Long): List<ItemWithFeed> {
+        val playable = queue.filter { it.listType == playingType && it.isPlayable() }.associateBy { it.id }
+        return follower.after(current, playable.keys.toList()).map { playable.getValue(it) }
+    }
+
+    /** Met la suite du lecteur en accord avec la liste de lecture : ajout, retrait ou nouvel ordre. */
+    private fun followQueue() {
+        val c = controller ?: return
+        val current = c.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        val next = following(current)
+        val from = c.currentMediaItemIndex + 1
+        val planned = (from until c.mediaItemCount).map { c.getMediaItemAt(it).mediaId }
+        if (planned == next.map { it.id.toString() }) return
+        c.removeMediaItems(from, c.mediaItemCount)
+        c.addMediaItems(next.map { it.toMediaItem() })
+    }
+
+    private fun ItemWithFeed.isPlayable() = localPath != null || mediaUrl != null || youtubeId != null
+
     private fun connect(then: () -> Unit) {
         controller?.let { then(); return }
         pending = then
@@ -89,6 +148,7 @@ class PlayerController(private val context: Context, private val repo: Repositor
                 lastItemId?.let { finished(it) }
             }
             lastItemId = mediaItem?.mediaId?.toLongOrNull()
+            followQueue()
             refresh()
         }
 
@@ -270,23 +330,23 @@ class PlayerController(private val context: Context, private val repo: Repositor
     }
 
     /**
-     * Lit une liste d'éléments à partir de [start] ; les suivants s'enchaînent.
+     * Lit un élément ; la liste de lecture de son type s'enchaîne ensuite, d'où qu'il soit lancé.
      * Les vidéos YouTube sont lues en son seul (l'image s'affiche à la demande, voir [showVideo]).
      * Renvoie true si la lecture commence en vidéo.
      */
-    fun playList(items: List<ItemWithFeed>, start: Int, asVideo: Boolean): Boolean {
-        val playable = items.drop(start).filter { it.localPath != null || it.mediaUrl != null || it.youtubeId != null }
-        if (playable.isEmpty()) return false
-        val video = asVideo && playable.first().youtubeId == null
+    fun playItem(item: ItemWithFeed): Boolean {
+        if (!item.isPlayable()) return false
         connect {
             val c = controller ?: return@connect
             savePosition()
             saveMusicQueue()
-            c.setMediaItems(playable.map { it.toMediaItem(asVideo && it.youtubeId == null) }, 0, playable.first().positionMs)
+            follower.reset()
+            playingType = item.listType
+            c.setMediaItems((listOf(item) + following(item.id)).map { it.toMediaItem() }, 0, item.positionMs)
             c.prepare()
             c.play()
         }
-        return video
+        return item.startsAsVideo()
     }
 
     /** Lit des morceaux de musique, à partir de [start] : ils remplacent la lecture en cours (dont la position est gardée). */
@@ -416,8 +476,10 @@ class PlayerController(private val context: Context, private val repo: Repositor
     /** Se reconnecte au service au démarrage de l'appli (pour retrouver une lecture en cours). */
     fun attach() = connect { refresh() }
 
-    private fun ItemWithFeed.toMediaItem(asVideo: Boolean): MediaItem {
-        val video = asVideo && youtubeId == null
+    private fun ItemWithFeed.startsAsVideo() = listType == FeedType.VIDEO && youtubeId == null
+
+    private fun ItemWithFeed.toMediaItem(): MediaItem {
+        val video = startsAsVideo()
         val extras = android.os.Bundle().apply {
             putBoolean("video", video)
             youtubeId?.let { putString("yt", it) }

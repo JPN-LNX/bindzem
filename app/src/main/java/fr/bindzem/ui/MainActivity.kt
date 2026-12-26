@@ -75,6 +75,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
 import coil.compose.AsyncImage
 import fr.bindzem.data.FeedType
 import fr.bindzem.playback.PlaybackState
@@ -194,6 +195,13 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         }
     }
 
+    // Au démarrage et à chaque retour dans l'appli.
+    LifecycleStartEffect(Unit) {
+        vm.checkUpdate()
+        onStopOrDispose {}
+    }
+    vm.updateAlert?.let { UpdateDialog(it) { vm.closeUpdateAlert() } }
+
     if (vm.showFeedErrors) FeedErrorsDialog(vm) { vm.showFeedErrors = false }
 
     BackHandler(enabled = overlay != null || openFeed != null || searching || showStats || musicDetail != null || musicMode || socialMode || tab != Tab.HOME) {
@@ -210,19 +218,14 @@ fun App(vm: MainViewModel, sharedUrl: String?, onSharedConsumed: () -> Unit) {
         }
     }
 
-    val openItem: (fr.bindzem.data.ItemWithFeed, List<fr.bindzem.data.ItemWithFeed>) -> Unit = { item, list ->
+    val openItem: (fr.bindzem.data.ItemWithFeed) -> Unit = { item ->
         when {
             item.feedType == FeedType.NEWS || (item.youtubeId == null &&
                 (item.mediaUrl == null || item.mediaType?.let { it.startsWith("audio") || it.startsWith("video") } == false)) -> {
                 vm.markRead(item)
                 overlay = Overlay.Article(item.id)
             }
-            else -> {
-                val asVideo = item.listType == FeedType.VIDEO
-                val playList = list.filter { it.listType == item.listType }
-                val index = playList.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
-                if (vm.player.playList(playList, index, asVideo)) overlay = Overlay.Video
-            }
+            else -> if (vm.player.playItem(item)) overlay = Overlay.Video
         }
     }
 
