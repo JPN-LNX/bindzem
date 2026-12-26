@@ -229,6 +229,12 @@
     <string name="stats_empty">لا استماع في هذه الفترة.\nيُحتسب وقت البودكاست والفيديو من الآن فصاعدًا.</string>
     <string name="stats_private">تبقى هذه الأرقام على هاتفك.</string>
     <string name="stats_clear_confirm">ستُمحى كل أوقات الاستماع.</string>
+    <string name="update_alert">تنبيه عند صدور إصدار جديد</string>
+    <string name="update_title">يتوفر BindZem %s</string>
+    <string name="update_hint">بعد تنزيل الملف، افتحه لتثبيت الإصدار الجديد فوق الإصدار الحالي.</string>
+    <string name="update_download">تنزيل</string>
+    <string name="update_later">لاحقًا</string>
+    <string name="update_menu">التحديث إلى %s</string>
     <plurals name="new_items">
         <item quantity="zero">لا عناصر جديدة</item>
         <item quantity="one">عنصر جديد واحد</item>

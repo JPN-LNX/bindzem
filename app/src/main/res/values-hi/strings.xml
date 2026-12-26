@@ -229,6 +229,12 @@
     <string name="stats_empty">इस अवधि में कुछ नहीं सुना गया।\nपॉडकास्ट और वीडियो का समय अब से गिना जाएगा।</string>
     <string name="stats_private">ये आँकड़े आपके फ़ोन पर ही रहते हैं।</string>
     <string name="stats_clear_confirm">सुनने का सारा समय मिटा दिया जाएगा।</string>
+    <string name="update_alert">नए वर्शन की सूचना</string>
+    <string name="update_title">BindZem %s उपलब्ध है</string>
+    <string name="update_hint">फ़ाइल डाउनलोड होने के बाद उसे खोलें: नया वर्शन इसी के ऊपर इंस्टॉल हो जाएगा।</string>
+    <string name="update_download">डाउनलोड करें</string>
+    <string name="update_later">बाद में</string>
+    <string name="update_menu">%s पर अपडेट करें</string>
     <plurals name="new_items">
         <item quantity="one">%d नया आइटम</item>
         <item quantity="other">%d नए आइटम</item>

@@ -229,6 +229,12 @@
     <string name="stats_empty">За этот период ничего не прослушано.\nВремя подкастов и видео учитывается с этого момента.</string>
     <string name="stats_private">Эти данные остаются на вашем телефоне.</string>
     <string name="stats_clear_confirm">Всё время прослушивания будет стёрто.</string>
+    <string name="update_alert">Сообщать о новой версии</string>
+    <string name="update_title">Доступна версия BindZem %s</string>
+    <string name="update_hint">Когда файл загрузится, откройте его: новая версия установится поверх текущей.</string>
+    <string name="update_download">Скачать</string>
+    <string name="update_later">Позже</string>
+    <string name="update_menu">Обновить до %s</string>
     <plurals name="new_items">
         <item quantity="one">%d новый элемент</item>
         <item quantity="few">%d новых элемента</item>

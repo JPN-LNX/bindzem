@@ -64,6 +64,10 @@ interface BzDao {
     @Query("$SELECT_WITH_FEED WHERE i.status = 'QUEUED' ORDER BY i.queuedAt ASC")
     suspend fun queuedList(): List<ItemWithFeed>
 
+    /** Ordre des listes de lecture, tous types confondus. */
+    @Query("SELECT id FROM items WHERE status = 'QUEUED' ORDER BY queuedAt ASC")
+    fun queuedIds(): Flow<List<Long>>
+
     /** Fil Social : les publications de tous les comptes Mastodon et Bluesky, les plus récentes d'abord. */
     @Query("$SELECT_WITH_FEED WHERE f.type = 'SOCIAL' ORDER BY i.pubDate DESC LIMIT 400")
     fun socialItems(): Flow<List<ItemWithFeed>>

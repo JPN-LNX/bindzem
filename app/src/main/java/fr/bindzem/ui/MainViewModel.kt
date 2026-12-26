@@ -15,6 +15,7 @@ import fr.bindzem.data.Feed
 import fr.bindzem.data.ItemWithFeed
 import fr.bindzem.data.KeywordFilters
 import fr.bindzem.data.Repository
+import fr.bindzem.data.Update
 import fr.bindzem.playback.PlaybackService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,6 +44,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val repo: Repository = bz.repo
     val player = bz.player
     val music = bz.music
+    private val updates = bz.updates
 
     private fun str(id: Int, vararg args: Any) = getApplication<Application>().str(id, *args)
     private fun plural(id: Int, n: Int) = getApplication<Application>().plural(id, n)
@@ -53,6 +55,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         player.onError = null
+    }
+
+    /** Nouvelle version à annoncer, ou null. */
+    var updateAlert by mutableStateOf<Update?>(null)
+        private set
+
+    fun checkUpdate() = viewModelScope.launch {
+        updates.check()
+        updateAlert = updates.toAnnounce()
+    }
+
+    fun closeUpdateAlert() {
+        updateAlert?.let { updates.setAnnounced(it) }
+        updateAlert = null
     }
 
     fun scanMusic() = viewModelScope.launch { music.scan() }

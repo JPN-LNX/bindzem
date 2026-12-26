@@ -229,6 +229,12 @@
     <string name="stats_empty">この期間の再生はありません。\nポッドキャストと動画の再生時間を、これから記録します。</string>
     <string name="stats_private">この記録は端末内にのみ保存されます。</string>
     <string name="stats_clear_confirm">すべての再生時間を消去します。</string>
+    <string name="update_alert">新しいバージョンの通知</string>
+    <string name="update_title">BindZem %s が利用できます</string>
+    <string name="update_hint">ダウンロードが終わったらファイルを開いてください。新しいバージョンが上書きインストールされます。</string>
+    <string name="update_download">ダウンロード</string>
+    <string name="update_later">後で</string>
+    <string name="update_menu">%s に更新</string>
     <plurals name="new_items">
         <item quantity="other">新着 %d 件</item>
     </plurals>

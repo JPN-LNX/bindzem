@@ -41,7 +41,7 @@ import fr.bindzem.data.KeywordFilters
 @Composable
 fun FeedEpisodesScreen(
     vm: MainViewModel, feedId: Long, snackbar: SnackbarHostState,
-    onBack: () -> Unit, onOpen: (ItemWithFeed, List<ItemWithFeed>) -> Unit,
+    onBack: () -> Unit, onOpen: (ItemWithFeed) -> Unit,
 ) {
     val feeds by vm.feeds.collectAsState()
     val feed = feeds.firstOrNull { it.id == feedId }
@@ -53,7 +53,7 @@ fun FeedEpisodesScreen(
     var options by remember { mutableStateOf(false) }
     // Un toucher affiche la présentation de l'épisode (avec Lire / Ajouter à la playlist), sans lancer la lecture.
     var info by remember { mutableStateOf<ItemWithFeed?>(null) }
-    info?.let { EpisodeInfoSheet(vm, it, onPlay = { onOpen(it, items) }) { info = null } }
+    info?.let { EpisodeInfoSheet(vm, it, onPlay = { onOpen(it) }) { info = null } }
 
     Scaffold(
         // Confirmation « Ajouté à la liste … » après un glissement.

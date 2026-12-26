@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import fr.bindzem.BindZemApp
 import fr.bindzem.R
 import fr.bindzem.i18n.Lang
 import fr.bindzem.playback.OtherAppSound
@@ -123,7 +125,7 @@ private fun LanguageRow(name: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Fin commune aux menus ⋮ : pause pour le son des autres applis, langue, et dons quand la page est prête. */
+/** Fin commune aux menus ⋮ : pause pour le son des autres applis, nouvelle version, langue, et dons quand la page est prête. */
 @Composable
 fun CommonMenuItems(closeMenu: () -> Unit, onLanguage: () -> Unit) {
     val context = LocalContext.current
@@ -135,6 +137,21 @@ fun CommonMenuItems(closeMenu: () -> Unit, onLanguage: () -> Unit) {
         trailingIcon = { Checkbox(checked = pauseForOthers, onCheckedChange = { togglePause() }) },
         onClick = togglePause,
     )
+    val updates = (context.applicationContext as BindZemApp).updates
+    if (!updates.managedByStore) {
+        val alert by updates.enabled.collectAsState()
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.update_alert)) },
+            trailingIcon = { Checkbox(checked = alert, onCheckedChange = { updates.setEnabled(it) }) },
+            onClick = { updates.setEnabled(!alert) },
+        )
+        updates.available.collectAsState().value?.let {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.update_menu, it.version), color = MaterialTheme.colorScheme.primary) },
+                onClick = { closeMenu(); openLink(context, android.net.Uri.parse(it.apkUrl)) },
+            )
+        }
+    }
     DropdownMenuItem(
         text = {
             Column {

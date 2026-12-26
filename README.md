@@ -66,6 +66,11 @@ Il mène à GitHub Sponsors. Il est masqué tant que la page n'est pas validée 
 - Comptes Bluesky et Mastodon proposés dans la page d'un abonnement, quand son site en indique un. Le site est consulté une fois par mois au plus.
 - Statistiques d'écoute (menu ⋮) : temps par abonnement, gardé sur le téléphone.
 
+## Ajouté en 0.12
+
+- La lecture suit toujours la liste de lecture : un épisode lancé de l'Accueil, d'un abonnement, de la recherche ou des favoris est suivi de la liste de son type. Ajouts, retraits et changements d'ordre sont pris en compte pendant la lecture.
+- Alerte de nouvelle version : cherchée une fois par jour dans les Releases GitHub, à l'ouverture de l'appli. « Télécharger » ouvre l'APK dans le navigateur. Se coupe dans le menu ⋮. Absente quand BindZem est installée par F-Droid ou un autre magasin, qui la met à jour lui-même (liste `STORES` dans `Updates.kt`).
+
 ## Prévu ensuite
 
 - Import des abonnements NewPipe (.json) et YouTube (Google Takeout).

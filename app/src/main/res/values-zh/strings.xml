@@ -229,6 +229,12 @@
     <string name="stats_empty">这段时间没有收听记录。\n从现在起开始统计播客和视频的时长。</string>
     <string name="stats_private">这些数据只保存在你的手机上。</string>
     <string name="stats_clear_confirm">将清除所有收听时长。</string>
+    <string name="update_alert">新版本提醒</string>
+    <string name="update_title">BindZem %s 已发布</string>
+    <string name="update_hint">文件下载完成后，打开它即可覆盖安装新版本。</string>
+    <string name="update_download">下载</string>
+    <string name="update_later">以后再说</string>
+    <string name="update_menu">更新到 %s</string>
     <plurals name="new_items">
         <item quantity="other">%d 条新内容</item>
     </plurals>

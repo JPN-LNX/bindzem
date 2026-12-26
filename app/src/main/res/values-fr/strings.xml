@@ -229,6 +229,12 @@
     <string name="stats_empty">Aucune écoute sur cette période.\nLe temps passé sur les podcasts et les vidéos est compté à partir de maintenant.</string>
     <string name="stats_private">Ces chiffres restent sur ton téléphone.</string>
     <string name="stats_clear_confirm">Tous les temps d\'écoute seront effacés.</string>
+    <string name="update_alert">Alerte de nouvelle version</string>
+    <string name="update_title">BindZem %s est disponible</string>
+    <string name="update_hint">Une fois le fichier téléchargé, ouvre-le : la nouvelle version s\'installe par-dessus celle-ci.</string>
+    <string name="update_download">Télécharger</string>
+    <string name="update_later">Plus tard</string>
+    <string name="update_menu">Mettre à jour vers %s</string>
     <plurals name="new_items">
         <item quantity="one">%d nouveauté</item>
         <item quantity="many">%d nouveautés</item>
